@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dd5382fbb9612eeccaa20a9b6c728a39, type: 3}
+  m_Name: WorldContentDefinition
+  m_EditorClassIdentifier: Assembly-CSharp::WorldContentDefinition
+  plantPrefabs:
+  - {fileID: 919132149155446097, guid: 05114d761de50ed11871d0a859f2f7ea, type: 3}
+  - {fileID: 919132149155446097, guid: 021ef4fc34abfaf8ca67dabd799b3330, type: 3}
+  - {fileID: 919132149155446097, guid: 2e8f2ac4f30882f1cb02d093ba781ec3, type: 3}
+  - {fileID: 919132149155446097, guid: 6160816808c10caf5907f043819702d0, type: 3}
+  fishPrefabs:
+  - {fileID: 919132149155446097, guid: cc1a23b0cc6b147a7b5add31c4c54b34, type: 3}
+  - {fileID: 919132149155446097, guid: 790fef407e0a4b0608fd40d9611b76b2, type: 3}
+  - {fileID: 919132149155446097, guid: 7d811c893d44457b1b9899ea9f02bc68, type: 3}
+  - {fileID: 919132149155446097, guid: 5cbce6c6f4b44d8bf94207e0475b076a, type: 3}
+  - {fileID: 919132149155446097, guid: b99dde4aabacf3267b7fc27fa2c5c401, type: 3}
+  chestPrefab: {fileID: 919132149155446097, guid: c4c7ee6c6ee2703609e4f1af552fc429, type: 3}
+  fishDefinitions:
+  - {fileID: 11400000, guid: d5c0798941644a9298220470c6fbf9cc, type: 2}
+  - {fileID: 11400000, guid: 5f77bea525928dcd2a88b74fe37dbd10, type: 2}
+  - {fileID: 11400000, guid: b898244a8479540c0bbf04231ff6d09e, type: 2}
+  - {fileID: 11400000, guid: b8afc95da50f379f6a432b1eb4c0ee47, type: 2}
+  - {fileID: 11400000, guid: 5913e88a785089dad9fb064ec48f8803, type: 2}
+  - {fileID: 11400000, guid: 5fbd700b5e05f301ca85526cec3be050, type: 2}
+  - {fileID: 11400000, guid: be893b01ffe323c79ba4a107ef80a262, type: 2}
+  - {fileID: 11400000, guid: a55494ebef47860679f5fd668c733b55, type: 2}
+  - {fileID: 11400000, guid: 51a7d4967a40362f3ba023b11dd9ec8a, type: 2}
+  - {fileID: 11400000, guid: e693f3865920d8252b6bf4e25eb588b7, type: 2}
+  chestCellSize: 150
+  chestChance: 0.65
+  plantCellSize: 32
+  plantChance: 0.58
+  fishCellSize: 125
+  fishChance: 0.72

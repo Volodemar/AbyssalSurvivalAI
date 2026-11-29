@@ -1,0 +1,81 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+[RequireComponent(typeof(CharacterController))]
+public sealed class SwimmerController : MonoBehaviour
+{
+    [SerializeField] private Camera playerCamera;
+    [SerializeField] private float movementSpeed = 4f;
+    [SerializeField] private float acceleration = 8f;
+    [SerializeField] private float lookSensitivity = 0.08f;
+    [SerializeField] private float surfaceY = -2f;
+
+    private CharacterController character;
+    private Vector3 velocity;
+    private float pitch;
+
+    public bool IsInitialized { get; private set; }
+    public float Yaw => transform.eulerAngles.y;
+    public float Pitch => pitch;
+
+    public void Initialize()
+    {
+        character = GetComponent<CharacterController>();
+        character.height = 1.7f;
+        character.radius = 0.35f;
+        character.center = Vector3.zero;
+        character.slopeLimit = 45f;
+        character.stepOffset = 0.3f;
+        IsInitialized = true;
+    }
+
+    public void RestoreState(Vector3 position, float yaw, float cameraPitch)
+    {
+        character.enabled = false;
+        transform.position = position;
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        pitch = Mathf.Clamp(cameraPitch, -85f, 85f);
+        playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        velocity = Vector3.zero;
+        character.enabled = true;
+    }
+
+    private void Awake()
+    {
+        character = GetComponent<CharacterController>();
+    }
+
+    private void Update()
+    {
+        if (!IsInitialized || Keyboard.current == null || Mouse.current == null)
+            return;
+
+        Vector2 mouseDelta = Mouse.current.delta.ReadValue();
+        float yaw = transform.eulerAngles.y + mouseDelta.x * lookSensitivity;
+        pitch = Mathf.Clamp(pitch - mouseDelta.y * lookSensitivity, -85f, 85f);
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+
+        float horizontal = (Keyboard.current.dKey.isPressed ? 1f : 0f) - (Keyboard.current.aKey.isPressed ? 1f : 0f);
+        float forward = (Keyboard.current.wKey.isPressed ? 1f : 0f) - (Keyboard.current.sKey.isPressed ? 1f : 0f);
+        float vertical = (Keyboard.current.spaceKey.isPressed ? 1f : 0f) - ((Keyboard.current.leftCtrlKey.isPressed || Keyboard.current.rightCtrlKey.isPressed) ? 1f : 0f);
+        Vector3 direction = playerCamera.transform.right * horizontal + playerCamera.transform.forward * forward + Vector3.up * vertical;
+        if (direction.sqrMagnitude > 1f)
+            direction.Normalize();
+
+        velocity = Vector3.MoveTowards(velocity, direction * movementSpeed, acceleration * Time.deltaTime);
+        character.Move(velocity * Time.deltaTime);
+        if (transform.position.y > surfaceY)
+        {
+            Vector3 position = transform.position;
+            position.y = surfaceY;
+            transform.position = position;
+            velocity.y = Mathf.Min(velocity.y, 0f);
+        }
+    }
+
+    private void OnDisable()
+    {
+        velocity = Vector3.zero;
+    }
+}

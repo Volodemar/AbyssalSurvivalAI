@@ -1,0 +1,89 @@
+[Aa]byssal Survival AI/[Ll]ibrary/
+[Aa]byssal Survival AI/[Tt]emp/
+[Aa]byssal Survival AI/[Oo]bj/
+[Aa]byssal Survival AI/[Bb]uild/
+[Aa]byssal Survival AI/[Bb]uilds/
+[Aa]byssal Survival AI/[Ll]ogs/
+[Aa]byssal Survival AI/[Uu]ser[Ss]ettings/
+[Aa]byssal Survival AI/.utmp/
+[Aa]byssal Survival AI/[Mm]emoryCaptures/
+[Aa]byssal Survival AI/[Rr]ecordings/
+[Aa]byssal Survival AI/[Aa]ssets/Plugins/Editor/JetBrains*
+[Aa]byssal Survival AI/*.csproj
+[Aa]byssal Survival AI/*.sln
+[Aa]byssal Survival AI/*.slnx
+[Aa]byssal Survival AI/*.user
+[Aa]byssal Survival AI/*.pdb
+[Aa]byssal Survival AI/*.mdb
+[Aa]byssal Survival AI/Assets/AddressableAssetsData/link.xml
+[Aa]byssal Survival AI/Assets/AddressableAssetsData/link.xml.meta
+[Aa]byssal Survival AI/Assets/StreamingAssets/aa.meta
+[Aa]byssal Survival AI/Assets/StreamingAssets/aa/*
+/Build/
+/Builds/
+/Temp/
+/Logs/
+.vs/
+.idea/
+.vscode/
+ExportedObj/
+.consulo/
+*.unityproj
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.opendb
+*.VC.db
+*.apk
+*.aab
+*.unitypackage
+*.app
+sysinfo.txt
+crashlytics-build.properties
+tmp_*.py
+*.blend1
+*.blend2
+*.blend@
+.claude/settings.local.json
+*.log
+*.DotSettings.user
+.gradle/
+*.suo
+*.tmp
+*.vsconfig
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+.dirstamp
+mono_crash.*
+tmpinst-dir.stamp
+[Aa]byssal Survival AI/*_BackUpThisFolder_ButDontShipItWithYourGame/
+[Aa]byssal Survival AI/*_BurstDebugInformation_DoNotShip/
+*.obb
+*.unitypackage.meta
+[Aa]byssal Survival AI/Assets/**/TDImportCache/
+[Aa]byssal Survival AI/Assets/**/TDImportCache.meta
+[Aa]byssal Survival AI/Assets/_Recovery/
+[Aa]byssal Survival AI/Assets/_Recovery.meta
+[Aa]byssal Survival AI/Assets/AddressableAssetsData/*/addressables_content_state.bin
+[Aa]byssal Survival AI/Assets/AddressableAssetsData/*/addressables_content_state.bin.meta
+[Aa]byssal Survival AI/Assets/Addressables_Temp/
+[Aa]byssal Survival AI/Assets/Addressables_Temp.meta
+[Aa]byssal Survival AI/ServerData/
+[Aa]byssal Survival AI/Assets/GeneratedLocalRepo/
+[Aa]byssal Survival AI/Assets/GeneratedLocalRepo.meta
+[Aa]byssal Survival AI/Assets/Plugins/Android/**/*.gradle.backup*
+[Aa]byssal Survival AI/Assets/Plugins/Android/**/local.properties
+[Aa]byssal Survival AI/Assets/Resources/PerformanceTestRunInfo.json
+[Aa]byssal Survival AI/Assets/Resources/PerformanceTestRunInfo.json.meta
+[Aa]byssal Survival AI/Assets/Resources/PerformanceTestRunSettings.json
+[Aa]byssal Survival AI/Assets/Resources/PerformanceTestRunSettings.json.meta
+[Aa]byssal Survival AI/Assets/InitTestScene*.unity
+[Aa]byssal Survival AI/Assets/InitTestScene*.unity.meta
+[Aa]byssal Survival AI/Assets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers/
+[Aa]byssal Survival AI/Assets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers.meta
+[Aa]byssal Survival AI/Assets/Unity.VisualScripting.Generated/VisualScripting.Flow/UnitOptions.db
+[Aa]byssal Survival AI/Assets/Unity.VisualScripting.Generated/VisualScripting.Flow/UnitOptions.db.meta
+[Aa]byssal Survival AI/UIElementsSchema/
+[Aa]byssal Survival AI/Assets/[Ss]ceneDependencyCache*
