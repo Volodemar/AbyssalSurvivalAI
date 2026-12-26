@@ -12,6 +12,24 @@ public static class DivePointer
 
     public static bool Locked => AbyssInput(0) > 0;
     public static bool PauseRequested => AbyssInput(1) > 0;
+
+    public static Vector2 SwimTurn(float sensitivity)
+    {
+        bool locked = Locked;
+        Vector2 motion = Turn(sensitivity);
+        if (!locked)
+            motion += new Vector2(Pan(AbyssInput(7)), Pan(AbyssInput(8))) * Time.deltaTime;
+        return motion;
+    }
+
+    private static float Pan(float lean)
+    {
+        if (lean == 0f)
+            return 0f;
+        float rate = Mathf.Lerp(42f, 138f, Mathf.InverseLerp(.35f, .8f, Mathf.Abs(lean)));
+        return Mathf.Sign(lean) * rate;
+    }
+
     public static Vector2 Turn(float sensitivity) => new Vector2(AbyssInput(2), AbyssInput(3)) * sensitivity;
 
     public static bool OutsideCockpit(ref Vector2 cursor)
@@ -30,6 +48,7 @@ public static class DivePointer
 #else
     public static bool Locked => Cursor.lockState == CursorLockMode.Locked;
     public static bool PauseRequested => false;
+    public static Vector2 SwimTurn(float sensitivity) => Turn(sensitivity);
     public static bool OutsideCockpit(ref Vector2 cursor) =>
         cursor.x < 0 || cursor.y < 0 || cursor.x > Screen.width || cursor.y > Screen.height;
     public static Vector2 Turn(float sensitivity) => Mouse.current.delta.ReadValue() * sensitivity;

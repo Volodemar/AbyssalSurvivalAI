@@ -63,7 +63,7 @@ public sealed class SwimmerController : MonoBehaviour
         if (!IsInitialized || Time.timeScale == 0 || Keyboard.current == null || Mouse.current == null)
             return;
 
-        Vector2 turn = DivePointer.Turn(lookSensitivity);
+        Vector2 turn = DivePointer.SwimTurn(lookSensitivity);
         var keys = Keyboard.current;
         turn.x += ((keys.rightArrowKey.isPressed ? 1 : 0) - (keys.leftArrowKey.isPressed ? 1 : 0)) * 105f * Time.deltaTime;
         turn.y += ((keys.upArrowKey.isPressed ? 1 : 0) - (keys.downArrowKey.isPressed ? 1 : 0)) * 85f * Time.deltaTime;

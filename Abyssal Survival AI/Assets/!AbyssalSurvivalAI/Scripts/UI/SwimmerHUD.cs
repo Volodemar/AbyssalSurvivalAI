@@ -100,7 +100,7 @@ public sealed class SwimmerHUD : MonoBehaviour
         if (!swimming && !string.IsNullOrEmpty(cockpit.Hint))
             tip = cockpit.Hint;
         if (swimming && !player.Paused && !DivePointer.Locked)
-            tip = "ЛКМ   Захват      ПКМ   Переставить мышь";
+            tip = "Край — поворот    ПКМ — центр    ЛКМ — захват";
         hint.text = tip;
         hint.gameObject.SetActive(!swimming || !hovering);
 
