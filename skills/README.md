@@ -18,7 +18,7 @@
 | `unity-cockpit-modeling` | Панорама, пилот, бортовые приборы и кухня через Blender | `fixed` |
 | `unity-world-content` | Рифы, растения, рыбы, сундуки и непрерывный перенос | `fixed` |
 | `unity-fish-content` | Десять видов рыб со скелетом, Idle/Walk и определениями | `fixed` |
-| `unity-webgl-release` | Браузерный запуск, консоль и ключевой игровой цикл | `fixed` |
+| `unity-webgl-release` | Проверка WebGL, версия, архив и подготовка GitHub Pages | `fixed` |
 | `unity-resource-interaction` | Взгляд, сбор, сундуки, монеты, биомасса и их сохранение | `fixed` |
 | `unity-food-hunger` | Приготовление, еда, сытость, ресурсный HUD и сохранение | `fixed` |
 | `unity-underwater-presentation` | Глубина, лучи, взвесь, каустика и песчаное дно | `fixed` |
