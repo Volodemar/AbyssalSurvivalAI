@@ -8,19 +8,27 @@ mergeInto(LibraryManager.library, {
         state.panX = state.panY = 0;
         state.returnX = state.returnY = false;
       };
+      state.resetTracking = function() {
+        state.drifting = false;
+        state.lockX = state.lockY = null;
+        state.moved = 0;
+      };
       state.sync = function() {
         var locked = document.pointerLockElement === canvas;
         if (state.locked !== locked) {
-          if (!locked && state.mode !== 0) state.pause = true;
+          if (!locked && state.mode !== 0 && !state.repair) state.pause = true;
+          state.repair = false;
           state.locked = locked;
+          state.resetTracking();
           state.center();
           state.x = state.y = 0;
           state.edge = false;
         }
-        return locked;
+        return locked && !state.drifting;
       };
       state.request = function() {
-        if (state.mode === 0 || state.pause || state.sync() || !canvas.requestPointerLock ||
+        state.sync();
+        if (state.mode === 0 || state.pause || state.locked || !canvas.requestPointerLock ||
             document.hidden || !document.hasFocus()) return;
         if (state.pending && performance.now() - state.pending < 1500) return;
         if (document.activeElement !== canvas) canvas.focus({preventScroll:true});
@@ -51,11 +59,19 @@ mergeInto(LibraryManager.library, {
         }
         if (e.code === "Escape") state.pause = true;
       }, true);
-      canvas.addEventListener("pointerdown", function(e) {
-        if (state.mode === 0 || state.pause || state.sync() || e.pointerType !== "mouse") return;
-        if (e.button === 0) state.request();
+      window.addEventListener("pointerdown", function(e) {
+        if (state.mode === 0 || state.pause || e.pointerType !== "mouse") return;
+        if (state.mode === 2) {
+          e.preventDefault();
+          if (document.activeElement !== canvas) canvas.focus({preventScroll:true});
+        } else if (e.target !== canvas) return;
+        if (state.sync()) return;
+        if (e.isTrusted && e.button === 0 && state.locked && state.drifting) {
+          state.repair = true;
+          document.exitPointerLock();
+        }
         if (e.button === 2) state.center();
-        if (canvas.setPointerCapture && e.isTrusted && !state.sync()) {
+        if (e.target === canvas && canvas.setPointerCapture && e.isTrusted && !state.pending && !state.locked) {
           try {
             canvas.setPointerCapture(e.pointerId);
             state.pointer = e.pointerId;
@@ -63,8 +79,21 @@ mergeInto(LibraryManager.library, {
             state.pointer = null;
           }
         }
-      });
+      }, true);
       canvas.addEventListener("lostpointercapture", function() { state.pointer = null; });
+      window.addEventListener("click", function(e) {
+        if (state.mode === 0 || state.pause || e.button !== 0 || !e.isTrusted) return;
+        if (state.mode === 2) e.preventDefault();
+        else if (e.target !== canvas) return;
+        state.request();
+      }, true);
+      var keepFocus = function(e) {
+        if (state.mode === 2 && !state.pause) e.preventDefault();
+      };
+      window.addEventListener("mousedown", keepFocus, true);
+      window.addEventListener("dragstart", keepFocus, true);
+      window.addEventListener("auxclick", keepFocus, true);
+      window.addEventListener("contextmenu", keepFocus, true);
       state.steer = function(axis, returning, position, motion) {
         if (motion === 0) return 0;
         var back = state[axis] * motion < 0;
@@ -85,11 +114,15 @@ mergeInto(LibraryManager.library, {
         return motion;
       };
       canvas.addEventListener("mouseleave", function(e) {
-        if (state.mode === 0 || state.fromTab || state.sync() || !document.hasFocus()) return;
+        if (state.mode === 0 || state.fromTab || state.pause || !document.hasFocus()) return;
         var rect = canvas.getBoundingClientRect();
         var dx = (e.clientX - rect.left) * 2 / rect.width - 1;
         var dy = 1 - (e.clientY - rect.top) * 2 / rect.height;
         var extent = Math.max(Math.abs(dx), Math.abs(dy));
+        if (state.sync()) {
+          if (state.mode !== 2 || extent < .999 || state.lockX === null) return;
+          state.drifting = true;
+        }
         if (state.mode === 2) {
           if (!(e.buttons & 2)) {
             if (Math.abs(dx) >= .999) state.panX = Math.sign(dx);
@@ -105,17 +138,29 @@ mergeInto(LibraryManager.library, {
       });
       canvas.addEventListener("mouseenter", function() {
         state.edge = false;
-        if (state.mode === 2 && !state.locked) {
+        if (state.mode === 2 && !state.sync()) {
           if (state.panX) state.returnX = true;
           if (state.panY) state.returnY = true;
           state.panX = state.panY = 0;
         }
       });
       document.addEventListener("mousemove", function(e) {
-        if (state.mode === 0 || state.pause || (!state.sync() && (e.buttons & 2))) return;
+        if (state.mode === 0 || state.pause) return;
+        var captured = state.sync();
+        if (state.mode === 2 && captured && e.isTrusted) {
+          var shifted = state.lockX !== null && (state.lockX !== e.clientX || state.lockY !== e.clientY);
+          state.moved = shifted ? state.moved + 1 : 0;
+          if (state.moved >= 2) {
+            state.drifting = true;
+            captured = false;
+          }
+          state.lockX = e.clientX;
+          state.lockY = e.clientY;
+        }
+        if (!captured && (e.buttons & 2)) return;
         var x = e.movementX || 0;
         var y = -(e.movementY || 0);
-        if (state.mode === 2 && !state.locked) {
+        if (state.mode === 2 && !captured) {
           var r = canvas.getBoundingClientRect();
           x = state.steer("panX", "returnX", (e.clientX - r.left) * 2 / r.width - 1, x);
           y = state.steer("panY", "returnY", 1 - (e.clientY - r.top) * 2 / r.height, y);
@@ -123,22 +168,29 @@ mergeInto(LibraryManager.library, {
         state.x += x;
         state.y += y;
       });
-      window.addEventListener("blur", function() {
-        state.edge = false;
+      var suspend = function() {
+        state.edge = state.fromTab = false;
         state.x = state.y = 0;
+        state.center();
         if (state.mode !== 0) state.pause = true;
+      };
+      window.addEventListener("blur", suspend);
+      document.addEventListener("visibilitychange", function() {
+        if (document.hidden) suspend();
       });
     }
     if (state.pointer !== null && canvas.hasPointerCapture(state.pointer))
       canvas.releasePointerCapture(state.pointer);
     state.mode = mode;
+    if (mode === 0 || !state.locked) state.resetTracking();
     state.x = state.y = 0;
     state.edge = state.pause = false;
     state.center();
     canvas.classList.toggle("piloting", mode !== 0);
+    document.body.classList.toggle("diving", mode === 2);
     if (mode === 0) {
       state.pending = false;
-      if (state.sync()) document.exitPointerLock();
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
     } else if (!state.fromTab) state.request();
     state.fromTab = false;
   },
