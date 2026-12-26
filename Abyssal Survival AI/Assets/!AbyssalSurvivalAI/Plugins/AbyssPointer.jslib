@@ -29,20 +29,33 @@ mergeInto(LibraryManager.library, {
         state.drifting = false;
         state.lockX = state.lockY = null;
         state.moved = 0;
+        state.sumX = state.sumY = state.afterClick = 0;
+      };
+      state.finishRelock = function(success) {
+        if (!state.relock) return;
+        state.relock = null;
+        if (!success && state.mode) state.pause = true;
+        if (window.abyssInputTrace) window.abyssInputTrace.event(success ? "relocked" : "relockFailed", state);
       };
       state.sync = function() {
         var locked = document.pointerLockElement === canvas;
         if (state.locked !== locked) {
-          if (!locked && state.mode !== 0 && !state.repair) state.pause = true;
+          if (!locked && state.mode !== 0 && !state.repair && !state.relock) state.pause = true;
           state.repair = false;
           state.locked = locked;
           state.resetTracking();
           state.clear();
         }
+        if (state.relock) {
+          if (state.pause || !state.mode || document.hidden || !document.hasFocus() ||
+              performance.now() > state.relock.until) state.finishRelock(false);
+          else if (locked && state.relock.requested) state.finishRelock(true);
+        }
         return locked && !state.drifting;
       };
-      state.request = function() {
+      state.request = function(retry) {
         state.sync();
+        if (state.relock && !retry) return;
         if (state.mode === 0 || state.pause || state.locked || !canvas.requestPointerLock ||
             document.hidden || !document.hasFocus()) return;
         if (state.pending && performance.now() - state.pending < 1500) return;
@@ -51,19 +64,30 @@ mergeInto(LibraryManager.library, {
         if (window.abyssInputTrace) window.abyssInputTrace.event("request", state);
         var failed = function(reason) {
           if (window.abyssInputTrace) window.abyssInputTrace.event("denied", state, reason && reason.name);
-          if (state.pending === request) state.pending = false;
+          if (state.pending === request) {
+            state.pending = false;
+            state.finishRelock(false);
+          }
         };
         try {
           var result = canvas.requestPointerLock();
           if (result && result.catch) result.catch(failed);
         } catch (error) {
-          failed();
+          failed(error);
         }
       };
-      document.addEventListener("pointerlockerror", function() { state.pending = false; });
+      document.addEventListener("pointerlockerror", function() {
+        state.pending = false;
+        state.finishRelock(false);
+      });
       document.addEventListener("pointerlockchange", function() {
         state.pending = false;
-        if (state.sync() && state.mode === 0) document.exitPointerLock();
+        if (state.sync()) {
+          if (!state.mode || state.pause) document.exitPointerLock();
+        } else if (state.relock && !state.relock.requested && !state.locked) {
+          state.relock.requested = true;
+          state.request(true);
+        }
       });
       window.addEventListener("keydown", function(e) {
         if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || state.mode === 0) return;
@@ -82,7 +106,7 @@ mergeInto(LibraryManager.library, {
           e.preventDefault();
           if (document.activeElement !== canvas) canvas.focus({preventScroll:true});
         } else if (e.target !== canvas) return;
-        if (state.sync()) return;
+        if (state.sync() || state.relock) return;
         if (e.isTrusted && e.button === 0 && state.locked && state.drifting) {
           state.repair = true;
           document.exitPointerLock();
@@ -122,7 +146,8 @@ mergeInto(LibraryManager.library, {
           if (e.target !== canvas || e.clientX < bounds.left || e.clientX >= bounds.right ||
               e.clientY < bounds.top || e.clientY >= bounds.bottom) return;
         }
-        state.request();
+        if (state.sync()) state.afterClick = performance.now() + 750;
+        else state.request();
       }, true);
       var keepFocus = function(e) {
         if (state.mode === 2 && !state.pause) e.preventDefault();
@@ -152,7 +177,28 @@ mergeInto(LibraryManager.library, {
       document.addEventListener("mousemove", function(e) {
         if (state.mode === 0 || state.pause) return;
         var captured = state.sync();
+        if (state.pause || state.relock) return;
+        var x = e.movementX || 0;
+        var y = -(e.movementY || 0);
         if (captured && e.isTrusted) {
+          state.sumX += x;
+          state.sumY += y;
+          if (state.afterClick && (x || y)) {
+            var recent = performance.now() <= state.afterClick;
+            state.afterClick = 0;
+            var step = Math.max(Math.abs(x), Math.abs(y));
+            var rest = Math.max(Math.abs(state.sumX), Math.abs(state.sumY));
+            if (recent && !e.buttons && step >= 512 && rest <= Math.min(32, step * .02)) {
+              state.relock = { requested:false, until:performance.now() + 1500 };
+              if (window.abyssInputTrace) window.abyssInputTrace.event("lockJump", state);
+              try {
+                document.exitPointerLock();
+              } catch (error) {
+                state.finishRelock(false);
+              }
+              return;
+            }
+          }
           var shifted = state.lockX !== null && (state.lockX !== e.clientX || state.lockY !== e.clientY);
           state.moved = shifted ? state.moved + 1 : 0;
           if (state.moved >= 2) {
@@ -162,8 +208,6 @@ mergeInto(LibraryManager.library, {
           state.lockX = e.clientX;
           state.lockY = e.clientY;
         }
-        var x = e.movementX || 0;
-        var y = -(e.movementY || 0);
         if (!captured) {
           var bounds = canvas.getBoundingClientRect();
           if (e.clientX < bounds.left || e.clientX >= bounds.right ||
@@ -206,6 +250,7 @@ mergeInto(LibraryManager.library, {
     if (state.pointer !== null && canvas.hasPointerCapture(state.pointer))
       canvas.releasePointerCapture(state.pointer);
     state.mode = mode;
+    if (mode === 0) state.finishRelock(false);
     if (mode === 0 || !state.locked) state.resetTracking();
     state.clear();
     state.pause = false;

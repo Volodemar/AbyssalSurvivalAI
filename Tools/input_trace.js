@@ -12,7 +12,7 @@
   let movement = [0, 0, 0, 0, 0], since = 0, first = null
   let queue = [], dropped = 0, interrupted = false
   let area = canvas.getBoundingClientRect()
-  let clutch = false
+  let clutch = false, jumping = false
 
   function banner() {
     document.title = (interrupted ? "Нет связи с журналом" : "● Запись ввода" + (marks ? " · F8 × " + marks : "")) + " | " + title
@@ -76,7 +76,9 @@
 
   function event(type, source, error) {
     state = source
+    if (type === "lockJump") jumping = true
     if (type === "mode") {
+      jumping = false
       mode = state.mode
       write(type, {...target(), ...takeMotion()})
       last = null
@@ -116,7 +118,7 @@
         if (!i && Math.abs(sx) > 180 && Math.abs(sx - 360 * Math.round(sx / 360)) < .01) continue
         if (Math.abs(record.command[i]) > .01) issues.push("turnMissing" + axis)
         else if (Math.abs(raw[i]) >= 2 && !record.clutch && !(buttons & 2)) {
-          if (!record.outside && !(flags & 32)) issues.push("filtered" + axis)
+          if (!jumping && !source.relock && !record.outside && !(flags & 32)) issues.push("filtered" + axis)
         }
       }
     } else if (mode === 1) {
@@ -134,6 +136,7 @@
         if (Math.abs(sy) > .005 && pitch > -45.99 && pitch < 79.99 && !delta[1]) issues.push("turnMissingY")
       }
     }
+    jumping = false
     if (source.drifting && !last?.wasDrifting) issues.push("drifting")
     if (issues.length) record.notes = issues
     const changed = !last || last.hover !== record.hover || last.held !== record.held ||

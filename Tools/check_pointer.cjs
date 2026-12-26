@@ -11,6 +11,7 @@ function target() {
   }
 }
 
+let now = 100
 const window = target()
 const classList = { add() {}, remove() {}, toggle() {} }
 const canvas = Object.assign(target(), {
@@ -24,7 +25,7 @@ const document = Object.assign(target(), {
 const api = {}
 const plugin = path.join(__dirname, "../Abyssal Survival AI/Assets/!AbyssalSurvivalAI/Plugins/AbyssPointer.jslib")
 vm.runInNewContext(fs.readFileSync(plugin, "utf8"), {
-  window, document, Module:{canvas}, performance, LibraryManager:{}, mergeInto:(_, fns) => Object.assign(api, fns)
+  window, document, Module:{canvas}, performance:{now:() => now}, LibraryManager:{}, mergeInto:(_, fns) => Object.assign(api, fns)
 })
 const read = api.AbyssInput
 const motion = () => [read(2), read(3)]
@@ -83,4 +84,92 @@ for (const mode of [1, 2]) {
   api.AbyssMode(0)
   assert.equal(read(1), 0)
 }
+const click = () => window.emit("click", {
+  target:canvas, clientX:740, clientY:410, button:0, isTrusted:true, preventDefault() {}
+})
+let released = 0, requests = 0
+document.exitPointerLock = () => released++
+canvas.requestPointerLock = () => requests++
+function changeLock(value) {
+  document.pointerLockElement = value ? canvas : null
+  document.emit("pointerlockchange")
+}
+function beginLock() {
+  api.AbyssMode(0)
+  if (document.pointerLockElement) changeLock(false)
+  api.AbyssMode(1)
+  changeLock(true)
+  released = requests = 0
+  move(740, 410, 3718, 493)
+  motion()
+  api.AbyssMode(2)
+  move(740, 410, 1980, -572)
+  assert.deepEqual(motion(), [1980, 572])
+  click()
+  assert.equal(released, 0)
+}
+function jump(delay = 15) {
+  beginLock()
+  now += delay
+  move(740, 410, -5700, 79)
+  assert.deepEqual(motion(), [0, 0])
+  assert.equal(released, 1)
+  assert.equal(requests, 0)
+  assert.equal(read(1), 0)
+}
+beginLock()
+move(740, 410, 513, -11)
+assert.deepEqual(motion(), [513, 11])
+assert.equal(released, 0)
+beginLock()
+move(740, 410, -5700, 200)
+assert.deepEqual(motion(), [-5700, -200])
+assert.equal(released, 0)
+beginLock()
+move(740, 410, 2, -1)
+move(740, 410, -5700, 79)
+assert.deepEqual(motion(), [-5698, -78])
+assert.equal(released, 0)
+beginLock()
+now += 751
+move(740, 410, -5700, 79)
+assert.deepEqual(motion(), [-5700, -79])
+assert.equal(released, 0)
+jump(256)
+changeLock(false)
+assert.equal(requests, 1)
+move(740, 410, 99, -80)
+assert.deepEqual(motion(), [0, 0])
+changeLock(true)
+assert.equal(read(0), 1)
+assert.equal(read(1), 0)
+move(740, 410, -2, 2)
+assert.deepEqual(motion(), [-2, -2])
+assert.equal(requests, 1)
+jump()
+changeLock(false)
+document.emit("pointerlockerror")
+assert.equal(read(1), 1)
+assert.equal(requests, 1)
+jump()
+window.emit("keydown", {code:"Escape"})
+changeLock(false)
+assert.equal(read(1), 1)
+assert.equal(requests, 0)
+jump()
+window.emit("blur")
+changeLock(false)
+assert.equal(read(1), 1)
+assert.equal(requests, 0)
+jump()
+api.AbyssMode(0)
+changeLock(false)
+assert.equal(requests, 0)
+assert.equal(read(1), 0)
+jump()
+changeLock(false)
+now += 1501
+assert.equal(read(1), 1)
+assert.equal(requests, 1)
+
 console.log("Обработчик мыши проверен в режимах рубки и пловца.")
