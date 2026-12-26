@@ -4,7 +4,7 @@ using UnityEngine;
 public sealed class WorldContentDefinition : ScriptableObject
 {
     [SerializeField] private GameObject[] plantPrefabs;
-    [SerializeField] private GameObject[] fishPrefabs;
+    [SerializeField] private GameObject[] reefPrefabs;
     [SerializeField] private GameObject chestPrefab;
     [SerializeField] private FishDefinition[] fishDefinitions;
     [SerializeField] private float chestCellSize = 150f;
@@ -15,7 +15,7 @@ public sealed class WorldContentDefinition : ScriptableObject
     [SerializeField] private float fishChance = 0.72f;
 
     public GameObject[] PlantPrefabs => plantPrefabs;
-    public GameObject[] FishPrefabs => fishPrefabs;
+    public GameObject[] ReefPrefabs => reefPrefabs;
     public GameObject ChestPrefab => chestPrefab;
     public FishDefinition[] FishDefinitions => fishDefinitions;
     public float ChestCellSize => chestCellSize;

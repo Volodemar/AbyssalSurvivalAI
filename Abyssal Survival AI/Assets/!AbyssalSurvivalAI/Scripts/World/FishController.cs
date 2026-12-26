@@ -3,37 +3,38 @@ using UnityEngine;
 public sealed class FishController : MonoBehaviour
 {
     [SerializeField] private Animator animator;
-    [SerializeField] private bool isPredator;
 
+    private FishDefinition species;
+    private WorldController world;
+    private PlayerController player;
     private Vector3 anchor;
+    private Vector3 scareCenter;
     private float speed;
     private float radius;
     private float phase;
     private float angle;
-    private bool isInitialized;
-    private Vector3 scareCenter;
     private float scaredUntil;
+    private float retreatUntil;
 
-    public bool IsPredator => isPredator;
+    public bool IsPredator => species != null && species.IsPredator;
     public bool IsScared => Time.time < scaredUntil;
 
-    public void Initialize(float movementSpeed, float swimRadius, float startPhase)
+    public void Initialize(FishDefinition definition, WorldController terrain, PlayerController target,
+        float movementSpeed, float swimRadius, float startPhase)
     {
+        species = definition;
+        world = terrain;
+        player = target;
         anchor = transform.position;
         speed = movementSpeed;
         radius = swimRadius;
-        phase = startPhase;
-        angle = startPhase;
-        scaredUntil = 0f;
-        if (animator != null)
-            animator.SetBool("Walking", true);
-        isInitialized = true;
+        phase = angle = startPhase;
         ApplyMotion(0f);
     }
 
     public bool ApplyScare(Vector3 center, float scareRadius, float duration)
     {
-        if (!isPredator || Vector3.Distance(transform.position, center) > scareRadius)
+        if (!IsPredator || Vector3.Distance(transform.position, center) > scareRadius)
             return false;
 
         scareCenter = center;
@@ -50,41 +51,63 @@ public sealed class FishController : MonoBehaviour
 
     private void Update()
     {
-        if (!isInitialized || radius <= 0f)
-            return;
-
-        ApplyMotion(Time.deltaTime);
+        if (species != null)
+            ApplyMotion(Time.deltaTime);
     }
 
-    private void ApplyMotion(float deltaTime)
+    private void ApplyMotion(float dt)
     {
-        bool idle = !IsScared && Mathf.Sin(angle * 0.55f + phase) > 0.85f;
-        angle += deltaTime * speed / radius * (idle ? 0.15f : 1f);
-        float verticalPhase = angle * 0.73f + phase;
-        Vector3 orbitOffset = new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(verticalPhase) * 1.4f, Mathf.Sin(angle) * radius);
-        Vector3 direction;
-        if (IsScared)
+        Vector3 position = transform.position;
+        bool retreat = Time.time < retreatUntil;
+        Vector3 target = player.Swimmer.transform.position;
+        Vector3 delta = target - position;
+        float distance = delta.magnitude;
+        bool nearby = species.ContactOxygenLoss > 0f && !IsScared && !retreat &&
+                      distance < (IsPredator ? 18f : 1.15f) && player.InDanger;
+        if (nearby && Physics.Raycast(position, delta.normalized, out var hit, distance, ~0, QueryTriggerInteraction.Ignore))
+            nearby = hit.transform == player.Swimmer.transform;
+
+        bool hunting = nearby && IsPredator;
+        if (hunting)
+            player.WarnShark();
+        if (nearby && distance < (IsPredator ? 2.45f : 1.15f) && player.TryHit(species.ContactOxygenLoss, IsPredator))
         {
-            direction = transform.position - scareCenter;
-            direction.y = 0f;
+            retreatUntil = Time.time + 4f;
+            retreat = true;
+            hunting = false;
+            scareCenter = target;
+        }
+
+        bool idle = !hunting && !retreat && !IsScared && Mathf.Sin(angle * 0.55f + phase) > 0.85f;
+        angle += dt * speed / Mathf.Max(radius, 0.1f) * (idle ? 0.15f : 1f);
+        float vertical = angle * 0.73f + phase;
+        Vector3 orbit = new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(vertical) * 1.4f, Mathf.Sin(angle) * radius);
+        Vector3 direction;
+        if (hunting || retreat || IsScared)
+        {
+            direction = hunting ? delta : position - scareCenter;
+            if (!hunting)
+                direction.y = 0f;
             if (direction.sqrMagnitude < 0.001f)
                 direction = transform.forward;
-            direction.Normalize();
-            transform.position += direction * speed * 2.5f * deltaTime;
-            anchor = transform.position - orbitOffset;
+            position += direction.normalized * speed * (IsScared ? 2.5f : 1.85f) * dt;
+            anchor = position - orbit;
         }
         else
         {
-            transform.position = anchor + orbitOffset;
-            direction = new Vector3(-Mathf.Sin(angle) * radius, Mathf.Cos(verticalPhase) * 0.73f * 1.4f, Mathf.Cos(angle) * radius);
+            position = anchor + orbit;
+            direction = new Vector3(-Mathf.Sin(angle) * radius, Mathf.Cos(vertical) * 1.022f, Mathf.Cos(angle) * radius);
         }
 
-        if (direction.sqrMagnitude > 0.001f)
-            transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
+        float floor = world.SampleSurfaceHeight(position) + (IsPredator ? 2f : 1f);
+        position.y = Mathf.Clamp(position.y, floor, -2f);
+        transform.position = position;
+        Quaternion desired = Quaternion.LookRotation(direction.normalized, Vector3.up);
+        transform.rotation = dt <= 0f ? desired : Quaternion.RotateTowards(transform.rotation, desired, 190f * dt);
         if (animator != null)
         {
             animator.SetBool("Walking", !idle);
-            animator.speed = IsScared ? 2.5f : 1f;
+            animator.speed = IsScared ? 2.5f : hunting || retreat ? 1.85f : 1f;
         }
     }
 }

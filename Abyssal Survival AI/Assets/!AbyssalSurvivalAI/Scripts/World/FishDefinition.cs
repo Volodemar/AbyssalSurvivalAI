@@ -11,6 +11,7 @@ public sealed class FishDefinition : ScriptableObject
     [SerializeField] private float minimumHeightAboveSeabed = 9f;
     [SerializeField] private float maximumHeightAboveSeabed = 24f;
     [SerializeField] private bool isPredator;
+    [SerializeField] private float contactOxygenLoss;
     [SerializeField] private int biomassValue = 2;
 
     public string SpeciesName => speciesName;
@@ -21,5 +22,6 @@ public sealed class FishDefinition : ScriptableObject
     public float MinimumHeightAboveSeabed => minimumHeightAboveSeabed;
     public float MaximumHeightAboveSeabed => maximumHeightAboveSeabed;
     public bool IsPredator => isPredator;
+    public float ContactOxygenLoss => contactOxygenLoss;
     public int BiomassValue => biomassValue;
 }

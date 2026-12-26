@@ -1,46 +1,31 @@
-# Blender
+# Исходники моделей
 
-Здесь хранятся исходные модели и сцены Blender для Abyssal Survival AI.
+FBX уже лежат в Unity. Повторный экспорт нужен при правке геометрии. Рабочая версия Blender для этой редакции — 5.3.1. Генераторы создают чистую сцену, поэтому запускать их отдельно от открытого файла художника. Из корня репозитория запустить команду нужной области.
 
-Модели и сцены создаются только после соответствующего профильного скилла. Файлы проекта Unity
-остаются в `Abyssal Survival AI/`; экспортированные модели импортируются туда через Unity.
-
-## Кабина
-
-Папка `Cockpit/` содержит:
-
-- `generate_cockpit.py` — воспроизводимая генерация модели без комментариев;
-- `BathyscapheCockpit.blend` — редактируемый исходник;
-- `CockpitPreview.png` — визуальная проверка из Blender.
-
-Повторная генерация запускается из любого каталога:
+| Исходник | Выход в `Assets/!AbyssalSurvivalAI/Models` | Скилл |
+|---|---|---|
+| `Cockpit/generate_cockpit.py` | BathyscapheCockpit.fbx, рядом с исходником обновляются .blend и рендер из кресла | [Кабина](../skills/unity-cockpit-modeling/SKILL.md) |
+| `World/generate_modules.py` | Modules, шесть внешних моделей, Station и Instruments | [Оборудование](../skills/unity-bathyscaphe-modules/SKILL.md) |
+| `World/generate_world_content.py` | World, четыре растения и три группы рифов | [Мир](../skills/unity-world-content/SKILL.md) |
+| `World/generate_chest.py` | World/Chest.fbx, отдельные Base, LidMesh и Gold | [Сундук](../skills/unity-resource-interaction/SKILL.md) |
+| `World/generate_rigged_fish.py` | Fish, десять скелетных видов и клипы | [Рыбы](../skills/unity-fish-content/SKILL.md) |
 
 ```bash
-blender --background --python "<repo>/Blender/Cockpit/generate_cockpit.py"
+blender -b --factory-startup --python-exit-code 1 -P Blender/Cockpit/generate_cockpit.py
+blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_modules.py
+blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_world_content.py
+blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_chest.py
+blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_rigged_fish.py
 ```
 
-Скрипт сбрасывает сцену, создаёт корпус, кабину, кресло, сидящего персонажа, консоль, два рычага и
-Stop, объединяет статические части для WebGL и экспортирует шесть renderer-объектов. Рычаги и Stop
-остаются отдельными для следующего скилла управления. Передняя рама открыта до столешницы, а внутренняя
-стенка заканчивается перед консолью и не закрывает обзор.
+## Выбор источника
 
-## Растения и рыбы
+Вносить повторяемые правки в генератор. Сохранить отдельно ручную версию .blend до регенерации. Скрипт кабины перезаписывает BathyscapheCockpit.blend и CockpitPreview.png. Игровая сборка содержит также вложенные префабы и приборы, которых нет в рендере одной кабины. В World общая библиотека geometry.py отвечает за построение замкнутых сечений, нормали, веса и цвет вершин. Её изменение требует проверить все зависимые FBX.
 
-Папка `World/` содержит `generate_world_content.py`, который создаёт четыре вертикальных растения и пять
-упрощённых рыб: три рифовых вида, акулу и ската. `generate_chest.py` создаёт сундук с отдельной крышкой
-и золотом. FBX экспортируются в Unity и затем связываются в префабы профильными скиллами.
+## Импорт
 
-```bash
-blender --background --python "<repo>/Blender/World/generate_world_content.py"
-blender --background --python "<repo>/Blender/World/generate_chest.py"
-blender --background --python "<repo>/Blender/World/generate_modules.py"
-blender --background --python "<repo>/Blender/World/generate_rigged_fish.py"
-```
-
-`generate_modules.py` создаёт SpeedModule, TurnModule, VerticalModule, NutritionModule, ScannerModule и
-SonarModule. Для Speed/Vertical/Nutrition/Scanner/Sonar используется `ModelImporter.globalScale=100`,
-а для TurnModule — `globalScale=1` из-за структуры отдельных pod-объектов. Мировой размер проверяется в Unity.
-
-После повторного экспорта растений в Unity сохраняется `ModelImporter.globalScale=200`, для сундука —
-`ModelImporter.globalScale=100`; мировой размер префабов проверяется в Unity. `generate_rigged_fish.py` создаёт десять финальных рыб с armature,
-весами вершин и зацикленными Idle/Walk, включая акулу и ската.
+- Для новой статической геометрии World и Modules используется запечённая конвертация осей FBX_SCALE_ALL. Один метр в Blender соответствует одному в Unity при globalScale=1. В статических моделях Blender +Z переходит в Unity +Y, Blender +Y — в Unity −Z. Проверять по габаритам в префабе, особенно после обновления Blender.
+- У рыб и корпуса другой экспорт с иерархией. Не переносить запекание статических осей на скелет. Сохранять локальные трансформации костей и инверсные матрицы привязки. Знак движения рыб задаётся носом по −Y в Blender, корпус развёрнут в Unity на 180°.
+- Цвет статических мешей и рыб записан в атрибут Color. Для предпросмотра в Blender соединить Color Attribute с Base Color. В Unity использовать [материалы проекта](../DOCUMENTS/ASSETS.md). Перед заменой проверить имена мешей, клипы, кости и точки вращения. Существующие .meta остаются на месте.
+- У скелетного префаба обновлять sharedMesh, bones в порядке из импортированного SkinnedMeshRenderer, rootBone, localBounds и аватар. У статических префабов сверять MeshFilter, sharedMaterials и поверхность триггера. Повторная генерация FBX не переставляет точки установки в префабах.
+- После импорта выполнить [проверки](../DOCUMENTS/CHECKS.md). Визуальный контроль вести в Game и WebGL.

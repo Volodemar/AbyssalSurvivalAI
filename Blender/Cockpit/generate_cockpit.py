@@ -121,33 +121,103 @@ def hull(name, rings, mat, inward=False, caps=False, segments=48):
     return obj
 
 
-def ring(name, y, radius_x, radius_z, radius, mat):
-    points = []
-    for index in range(33):
-        angle = math.tau * index / 32
-        points.append((radius_x * math.cos(angle), y, radius_z * math.sin(angle)))
-    for index in range(len(points) - 1):
-        cylinder(f"{name}_{index:02d}", points[index], points[index + 1], radius, mat, 8)
+def arc(name, y, rx, rz, r, mat, half=False, z=0):
+    vertices=[]
+    faces=[]
+    steps=40 if half else 80
+    for i in range(steps+1 if half else steps):
+        a = (math.pi if half else math.tau)*i/steps
+        for j in range(10):
+            b=math.tau*j/10
+            vertices.append(((rx+r*math.cos(b))*math.cos(a),y+r*math.sin(b),z+(rz+r*math.cos(b))*math.sin(a)))
+    for i in range(steps):
+        k=(i+1) if half else (i+1)%steps
+        for j in range(10):
+            n=(j+1)%10
+            faces.append((10*i+j,10*i+n,10*k+n,10*k+j))
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices,[],faces)
+    mesh.update()
+    obj=bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(obj)
+    assign(obj,mat)
+    for polygon in mesh.polygons:
+        polygon.use_smooth=True
+
+
+def ring(name,y,radius_x,radius_z,radius,mat):
+    arc(name,y,radius_x,radius_z,radius,mat)
 
 
 def front_window_frame():
     points = []
     for index in range(33):
         angle = math.pi * index / 32
-        points.append((1.92 * math.cos(angle), 2.48, -0.34 + 1.62 * math.sin(angle)))
+        points.append((2.08 * math.cos(angle), 2.1, -0.34 + 2.04 * math.sin(angle)))
+    arc("FrontWindowFrame",2.1,2.08,2.04,.082,console_mat,True,-.34)
     for index in range(len(points) - 1):
-        cylinder(f"FrontWindowFrame_{index:02d}", points[index], points[index + 1], 0.11, metal_mat, 8)
+        a,b = points[index:index+2]
+        cylinder("RimInlay",(a[0],a[1]-.078,a[2]),(b[0],b[1]-.078,b[2]),.014,glow if index%8 in (1,2) else brass,8)
+        if index%2==0:
+            cylinder("RimBolt",(a[0],a[1]-.076,a[2]),(a[0],a[1]-.106,a[2]),.032,metal_mat,6)
+    for side in (-1,1):
+        for i in [3,7,10]:
+            x,y,z=points[i]
+            cylinder("CabinRafter",(side*x,y,z),(side*x*.98,.28,z),.054,console_mat)
+        cube("Wing",(side*1.52,1.52,-.092),(1.2,.37,.45),console_mat,.066)
+        cube("WingTrim",(side*1.52,1.299,-.085),(1.2,.04,.055),brass,.012)
+        cube("PanelPost",(side*1.187,1.965,.267),(.186,.148,.36),console_mat,.023)
+        cube("InstrumentPost",(side*1.743,1.59,.182),(.123,.127,.29),console_mat,.023)
+        cylinder("Guard",(side*2.08,2.1,-.34),(side*1.36,1.48,-.296),.093,console_mat)
+        for j in range(7):
+            cube("TrimLight",(side*(.139+j*.138),1.566,-.272),(.083,.098,.021),glow if j<3 else brass,.005)
 
 
-outer_rings = [
-    (-5.0, 0.25, 0.25),
-    (-4.2, 1.55, 1.25),
-    (-2.8, 2.35, 1.75),
-    (2.8, 2.35, 1.75),
-    (4.2, 1.55, 1.25),
-    (5.0, 0.25, 0.25),
-]
-hull("OuterHull", outer_rings, hull_mat, inward=False, caps=True)
+
+safety = material("EnamelOrange", (.97,.207,.022),.23,.33)
+brass = material("BrushedBronze", (.72,.35,.095),.61,.28)
+glow = material("TealLight", (.11,.92,.79),.08,.24)
+lamp = material("Headlight", (1.0,.76,.38),.1,.22)
+glass = material("OceanGlass", (.026,.19,.26),.65,.14)
+hull("OuterHull", [(-4.84,.58,.54),(-4.65,.81,.76),(-3.83,1.76,1.36),(-2.51,2.25,1.69),(-1.22,2.32,1.77),(1.63,2.32,1.77),(2.47,2.19,1.72),(2.71,2.04,1.62)], safety, caps=True)
+hull("OutsideGlass", [(2.6,2.078,1.627),(3.36,1.98,1.549),(3.97,1.702,1.351),(4.44,1.28,1.012),(4.77,.76,.61),(4.91,.176,.141)], glass, caps=True)
+for idx,(y,rx,rz,r,mat) in enumerate([(-3.61,1.88,1.454,.088,metal_mat),(-2.5,2.27,1.72,.126,console_mat),(-2.32,2.3,1.75,.045,metal_mat),(-1.44,2.33,1.78,.053,hull_mat),(1.56,2.34,1.79,.1,hull_mat),(1.73,2.33,1.78,.042,metal_mat),(2.59,2.137,1.694,.16,console_mat),(2.77,2.075,1.637,.078,safety),(4.46,1.287,1.02,.054,safety)]):
+    ring(f"OutsideRib{idx}",y,rx,rz,r,mat)
+for side in (-1,1):
+    for j in range(3):
+        y=-1.96+j*1.72
+        cylinder("OutsideStrut",(side*1.18,y,-1.34),(side*1.71,y,-2.015),.084,console_mat)
+        cylinder("OutsideCollar",(side*1.62,y,-1.895),(side*1.71,y,-2.015),.136,safety)
+    cylinder("OutsideSkid",(side*1.71,-2.92,-2.015),(side*1.71,2.82,-2.015),.115,hull_mat)
+    cylinder("OutsideSkid",(side*1.71,2.82,-2.015),(side*1.71,3.34,-1.72),.116,metal_mat)
+    cylinder("OutsideRail",(side*2.08,2.83,-.684),(side*2.08,-2.59,-.684),.215,console_mat)
+    for y in (-2.47,-1.62,.75,1.76,2.41):
+        cylinder("OutsideClamp",(side*2.08,y,-.684),(side*2.08,y+.073,-.684),.243,metal_mat)
+    for j in range(3):
+        x=side*1.349
+        cylinder("OutsideLight",(x,2.44+j*.263,-1.16),(x,2.72+j*.263,-1.16),.32-j*.038,[console_mat,safety,metal_mat][j],24)
+    sphere("OutsideLens",(x,3.248,-1.16),(.236,.114,.236),lamp)
+    for y in (-.72,.81):
+        for j,mat in enumerate((console_mat,brass,glass)):
+            cylinder("OutsidePort",(side*(2.08+j*.061),y,.628),(side*(2.165+j*.061),y,.628),.389-j*.058,mat,28)
+    for j in range(6):
+        cube("OutsideGrille",(side*(2.136-j*.071),-2.67-j*.125,.17),(.255,.071,.472),hull_mat,.021)
+    for j in range(8):
+        y=-1.24+j*.345
+        cylinder("OutsideRivet",(side*2.279,y,-.328),(side*2.349,y,-.328),.045,metal_mat,8)
+    for z in (-.082,.082):
+        cylinder("OutsideBulb",(side*2.293,.954,z),(side*2.382,.954,z),.065,glow)
+    for i in range(12):
+        a=i*math.pi/12
+        cylinder("OutsideBolt",(side*2.133*math.cos(a),2.69,1.699*math.sin(a)),(side*2.133*math.cos(a),2.776,1.699*math.sin(a)),.044,metal_mat,6)
+    for s in (-1,1):
+        ps=[(side*rx*.819,y,s*rz*.588) for y,rx,rz in [(2.67,2.104,1.66),(3.36,1.996,1.578),(3.97,1.732,1.387),(4.44,1.313,1.037)]]
+        for a,b in zip(ps,ps[1:]):
+            cylinder("OutsideGlassRail",a,b,.052,safety)
+cube("OutsideMount",(0,-1.86,1.662),(1.48,.77,.32),console_mat,.066)
+cylinder("OutsideHatch",(0,-1.86,1.74),(0,-1.86,1.926),.53,metal_mat,32)
+cylinder("OutsideHatch",(0,-1.86,1.926),(0,-1.86,1.997),.467,safety,32)
+
 hull(
     "InnerCabin",
     [(-2.6, 2.1, 1.55), (0.5, 2.1, 1.55)],
@@ -160,7 +230,15 @@ for index, y in enumerate((-2.25, -0.75)):
 front_window_frame()
 
 cube("Console", (0.0, 1.25, -0.68), (3.1, 0.85, 0.5), console_mat, 0.08)
-cube("ConsoleTop", (0.0, 1.22, -0.39), (3.0, 0.75, 0.1), metal_mat, 0.035)
+cube("ConsoleTop", (0.0, 1.22, -0.39), (3.0, 0.75, 0.1), inside_mat, 0.035)
+cube("ControlRail",(0,1.61,-.3),(2.3,.12,.17),console_mat,.026)
+for x in (-.64,-.32,.32,.64):
+    for k in range(4):
+        cube("Notch",(x+.039*k,1.48,-.325),(.018,.064,.02),metal_mat,.004)
+for x in (-.32,.32):
+    cylinder("LeverMount",(x,1.1,-.35),(x,1.1,-.26),.146,black_mat,24)
+    cylinder("LeverBand",(x,1.1,-.283),(x,1.1,-.255),.122,brass,24)
+
 cube("ChairSeat", (0.0, -0.85, -0.65), (1.05, 1.0, 0.18), seat_mat, 0.08)
 chair_back = cube("ChairBack", (0.0, -1.3, 0.0), (1.05, 0.18, 1.45), seat_mat, 0.08)
 chair_back.rotation_euler.x = math.radians(-8.0)
@@ -180,6 +258,12 @@ def make_lever(side, x, mat):
         cylinder(f"Lever{side}Grip", (x, 1.1, 0.35), (x + direction * 0.38, 1.1, 0.35), 0.085, mat),
         sphere(f"Lever{side}Base", (x, 1.1, -0.28), (0.13, 0.13, 0.08), console_mat),
     ]
+    for j in range(6):
+        x1=x+direction*(.039+.059*j)
+        parts.append(cylinder("GripRing",(x1,1.1,.35),(x1+direction*.019,1.1,.35),.09,console_mat,20))
+    parts.append(cylinder("GripEnd",(x+direction*.37,1.1,.35),(x+direction*.411,1.1,.35),.091,mat,20))
+    for j in range(3):
+        parts.append(cylinder("StemBand",(x,1.1,-.042+.084*j),(x,1.1,.003+.084*j),.063,black_mat))
     bpy.context.view_layer.update()
     for part in parts:
         world_matrix = part.matrix_world.copy()
@@ -226,6 +310,12 @@ def join_parts(name, parts):
     bpy.context.object.name = name
 
 
+for obj in list(bpy.context.scene.objects):
+    if obj.type=="MESH" and obj.modifiers:
+        bpy.context.view_layer.objects.active=obj
+        for modifier in list(obj.modifiers):
+            bpy.ops.object.modifier_apply(modifier=modifier.name)
+join_parts("OuterHull",[bpy.data.objects["OuterHull"]]+[obj for obj in bpy.context.scene.objects if obj.name.startswith("Outside")])
 join_parts("PlayerModel", [obj for obj in bpy.context.scene.objects if obj.name.startswith("Player")])
 for side in ("Left", "Right"):
     parent = bpy.data.objects.get(f"Lever{side}")
@@ -286,11 +376,15 @@ bpy.ops.export_scene.fbx(
 )
 
 scene = bpy.context.scene
-scene.render.engine = "BLENDER_EEVEE"
+scene.render.engine = "CYCLES"
+scene.cycles.samples = 5
+scene.cycles.use_denoising = True
+scene.cycles.device = "CPU"
 scene.render.resolution_x = 1280
 scene.render.resolution_y = 720
 scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = "PNG"
 scene.render.filepath = os.path.join(root, "CockpitPreview.png")
+bpy.data.objects["OuterHull"].hide_render=True
 bpy.ops.render.render(write_still=True)
 print(export_path)

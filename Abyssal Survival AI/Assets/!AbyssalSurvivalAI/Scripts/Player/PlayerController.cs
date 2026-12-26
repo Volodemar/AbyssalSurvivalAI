@@ -9,16 +9,62 @@ public sealed class PlayerController : MonoBehaviour
     [SerializeField] private Camera cockpitCamera;
     [SerializeField] private SwimmerController swimmer;
     [SerializeField] private SurvivalController survival;
+    [SerializeField] private WorldContentGenerator content;
+    [SerializeField] private ModuleController modules;
+    [SerializeField] private DiveFeedback feedback;
     [SerializeField] private float returnDistance = 5f;
     [SerializeField] private float autosaveInterval = 2f;
 
     private float nextSaveTime;
+    private float protectedUntil;
+    private float warningUntil;
+
+    public DiveFeedback Feedback => feedback;
+    public bool Shopping { get; private set; }
+    public bool InDanger => IsSwimming && !Shopping && !CanReturn;
+    public bool SharkNearby => InDanger && Time.time < warningUntil;
+    public Transform Hull => bathyscaphe.transform;
+    public Camera ActiveCamera => IsSwimming ? swimmer.View : cockpitCamera;
+    public WorldContentGenerator Content => content;
+
+    public void WarnShark()
+    {
+        warningUntil = Time.time + 0.4f;
+    }
+
+    public bool TryHit(float loss, bool predator)
+    {
+        if (!InDanger || Time.time < protectedUntil)
+            return false;
+        protectedUntil = Time.time + 3f;
+        feedback.Alert((predator ? "Укус акулы" : "Шипы крылатки") + "   -" + loss + " O2");
+        survival.ConsumeOxygen(loss);
+        SaveState();
+        return true;
+    }
+
+    public void SetShopping(bool value)
+    {
+        Shopping = value;
+        swimmer.enabled = !value;
+        Cursor.lockState = IsSwimming && !value ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !IsSwimming || value;
+    }
+
+    public bool UseGalley(bool cook)
+    {
+        if (!IsInitialized || IsSwimming || !(cook ? survival.TryCookFood() : survival.TryEatFood()))
+            return false;
+        SaveState();
+        feedback.Reward(cook ? "Приготовлено   +1 еда" : "Сытость восстановлена");
+        return true;
+    }
 
     public bool IsInitialized { get; private set; }
     public bool IsSwimming { get; private set; }
     public SurvivalController Survival => survival;
     public SwimmerController Swimmer => swimmer;
-    public float DistanceToBathyscaphe => Vector3.Distance(swimmer.transform.position, bathyscaphe.transform.position);
+    public float DistanceToBathyscaphe => bathyscaphe.DistanceToHull(swimmer.transform.position);
     public bool CanReturn => IsSwimming && DistanceToBathyscaphe <= returnDistance;
 
     public void Initialize()
@@ -29,7 +75,7 @@ public sealed class PlayerController : MonoBehaviour
             return;
         }
 
-        swimmer.Initialize();
+        swimmer.Initialize(survival);
         survival.Initialize();
         survival.OxygenDepleted += OnOxygenDepleted;
         world.Recentered += OnWorldRecentered;
@@ -52,17 +98,29 @@ public sealed class PlayerController : MonoBehaviour
             return;
 
         Vector3 exitPosition = bathyscaphe.transform.position + bathyscaphe.transform.right * 3.4f + Vector3.up * 0.5f;
-        float seabed = world.SampleHeight(exitPosition);
+        float seabed = world.SampleSurfaceHeight(exitPosition);
         exitPosition.y = Mathf.Max(exitPosition.y, seabed + 1.8f);
         swimmer.gameObject.SetActive(true);
-        swimmer.RestoreState(exitPosition, bathyscaphe.Yaw, 0f);
+        float yaw = bathyscaphe.Yaw;
+        float pitch = 12f;
+        var chest = content.StarterChest;
+        if (chest != null && !chest.IsCollected)
+        {
+            Vector3 delta = chest.transform.position + Vector3.up * 0.52f - exitPosition - Vector3.up * swimmer.View.transform.localPosition.y;
+            if (delta.sqrMagnitude < 225f)
+            {
+                yaw = Mathf.Atan2(delta.x, delta.z) * Mathf.Rad2Deg;
+                pitch = -Mathf.Asin(delta.normalized.y) * Mathf.Rad2Deg;
+            }
+        }
+        swimmer.RestoreState(exitPosition, yaw, pitch);
         ApplyMode(true);
         SaveState();
     }
 
     public bool TryReturnToCockpit()
     {
-        if (!CanReturn)
+        if (!CanReturn || Shopping)
             return false;
 
         ReturnToCockpit();
@@ -87,6 +145,7 @@ public sealed class PlayerController : MonoBehaviour
             bathyscaphe.Stop();
 
         cockpit.enabled = !swimming;
+        warningUntil = 0f;
         cockpitCamera.gameObject.SetActive(!swimming);
         swimmer.gameObject.SetActive(swimming);
         survival.SetSwimming(swimming);
@@ -105,8 +164,12 @@ public sealed class PlayerController : MonoBehaviour
 
     private void OnOxygenDepleted()
     {
-        if (IsSwimming)
-            ReturnToCockpit();
+        if (!IsSwimming)
+            return;
+        if (Shopping)
+            modules.ClosePurchase();
+        ReturnToCockpit();
+        feedback.Alert("Кислород исчерпан   /   Аварийный возврат");
     }
 
     private void OnWorldRecentered(Vector3 localShift)
@@ -119,7 +182,11 @@ public sealed class PlayerController : MonoBehaviour
         if (!IsInitialized)
             return;
 
-        if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
+        if (IsSwimming && !Shopping && Cursor.lockState != CursorLockMode.Locked &&
+            Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+            Cursor.lockState = CursorLockMode.Locked;
+
+        if (!Shopping && Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
         {
             if (IsSwimming)
                 TryReturnToCockpit();

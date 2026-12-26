@@ -1,0 +1,19 @@
+# Откуда взяты графика и звук
+
+Пути в первой колонке даны от `Abyssal Survival AI/Assets/!AbyssalSurvivalAI`. Все новые активы этой редакции созданы для проекта. Внешние наборы текстур, шрифтов и аудиозаписей не загружались.
+
+| Актив | Происхождение и воспроизведение | Где используется |
+|---|---|---|
+| `Art/Expedition.png` | Оригинальная иллюстрация OpenAI ImageGen, 1672×941, 26.12.2026. Сохранён исходный PNG. Композиция и рецепт в [ART](ART.md) | RawImage Expedition в UIWindowMainMenu. Clamp, без mipmaps, сохранение пропорций |
+| `Textures/Ripples.png` | Авторский периодический тайл 512×512, seed 481, волны и зерно. Генератор Editor/AbyssalTextures.cs | SeabedTerrainLayer → Seafloor.mat. sRGB, Repeat, Trilinear, mipmaps, 12,5 м на повтор |
+| `Textures/Mote.png`, `Gauge.png` | Радиальная альфа 32×32 и сплошной спрайт 8×8. Тот же генератор | Plankton.mat для взвеси и частиц золота, заполнение шкал O2 и сытости |
+| `Models/World`, `Models/Modules`, `Models/Fish` | Авторская геометрия и цвета вершин из [генераторов Blender](../Blender/README.md) | Материалы Reef, Kelp, Fish, Equipment, Treasure и Keys используют Abyss/Reef. sRGB-цвет FBX преобразуется в шейдере |
+| `Models/BathyscapheCockpit.fbx` | Собственный Blender-исходник на основе исходной [схемы](REFERENCES/CockpitScheme.png) | Вложенный корпус в Bathyscaphe, материалы Sub_* на URP/Lit по именам частей |
+| `Audio/*.wav` | Авторский синтез PCM mono 24 кГц, 16 бит, seed 137. Запуск из корня `python3 -B Tools/generate_sounds.py` | Water — фон, Switch — приборы, Bubbles — награда, Warning — опасность. Привязка в Game через DiveFeedback |
+| LiberationSans SDF | Существующие ресурсы TextMesh Pro проекта, включая кириллический fallback | uGUI и 3D-надписи на клавишах |
+
+## Обновление
+
+Команда редактора «Abyssal → Обновить песок и маски» воспроизводит три процедурных PNG по тем же путям. Она перезаписывает их, поэтому ручной альтернативный вариант сначала сохранить под отдельным именем. Устаревший Textures/Sand.png не управляет текущим дном. Материал слоя и шаблон Terrain проверяются вместе. Координаты узора кратны сдвигу 500 м.
+
+При смене источника обновить эту таблицу и выполнить [проверку текстур](../skills/unity-textures/SKILL.md). Для чужого актива добавить конкретную карточку, автора, условия повторного распространения и файл лицензии, если он требуется.

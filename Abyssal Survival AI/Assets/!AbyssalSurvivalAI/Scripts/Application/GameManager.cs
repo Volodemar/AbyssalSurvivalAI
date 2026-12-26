@@ -5,6 +5,8 @@ public sealed class GameManager : MonoBehaviour
 {
     [SerializeField] private SceneLoader sceneLoader;
 
+    [SerializeField] private WorldDefinition worldDefinition;
+
     public static GameManager Instance { get; private set; }
     public GameData GameData { get; private set; }
     public SaveService SaveService { get; private set; }
@@ -50,7 +52,7 @@ public sealed class GameManager : MonoBehaviour
         if (SceneLoader.IsLoading)
             return;
 
-        SaveService.NewGame();
+        SaveService.NewGame(worldDefinition.ChooseSeed());
         SceneLoader.LoadScene(SceneNames.Game, true);
     }
 

@@ -10,18 +10,33 @@
 | `unity-project-bootstrap` | Старт 3D URP-проекта, Unity MCP, Blender, сборка и запуск WebGL | `fixed` |
 | `unity-scene-flow` | Preload, MainMenu, Game, Play/Continue и начальное сохранение | `fixed` |
 | `unity-infinite-world` | Процедурный рельеф, worldOffset и непрерывный перенос области | `fixed` |
-| `unity-bathyscaphe` | Двухрычажная физика, обзор, Stop и сохранение позиции | `planned` |
-| `unity-bathyscaphe-modules` | Покупки, видимое оборудование, эффекты и сохранение модулей | `planned` |
+| `unity-bathyscaphe` | Физическая панель, рычаги, удержание, обзор и Stop | `planned` |
+| `unity-bathyscaphe-modules` | Покупки, видимое оборудование, эффекты и сохранение модулей | `fixed` |
 | `unity-swimming` | Выход из кабины, плавание, кислород и состояние игрока | `planned` |
 | `unity-cockpit-modeling` | Корпус, кабина, персонаж, два рычага и Stop через Blender | `fixed` |
-| `unity-world-content` | Детерминированные растения, рыбы и их непрерывный перенос | `planned` |
+| `unity-world-content` | Рифы, растения, рыбы, сундуки и непрерывный перенос | `fixed` |
 | `unity-fish-content` | Десять видов рыб со скелетом, Idle/Walk и определениями | `fixed` |
 | `unity-webgl-release` | Браузерный запуск, консоль и ключевой игровой цикл | `planned` |
-| `unity-resource-interaction` | Взгляд, сбор, сундуки, монеты, биомасса и их сохранение | `planned` |
-| `unity-food-hunger` | Приготовление, еда, сытость, ресурсный HUD и сохранение | `planned` |
-| `unity-underwater-presentation` | Синяя вода, туман до 300 метров, свет и песчаное дно | `fixed` |
+| `unity-resource-interaction` | Взгляд, сбор, сундуки, монеты, биомасса и их сохранение | `fixed` |
+| `unity-food-hunger` | Приготовление, еда, сытость, ресурсный HUD и сохранение | `fixed` |
+| `unity-underwater-presentation` | Глубина, лучи, взвесь, каустика и песчаное дно | `fixed` |
+| `unity-textures` | Выбор источника, импорт текстур, материалов URP и оформление меню | `fixed` |
+| `unity-prefabs` | Создание, изменение и проверка связанных префабов и экземпляров сцен | `fixed` |
+| `unity-ui` | Окна uGUI и показания HUD, типографика, ввод и приёмка на разных разрешениях | `fixed` |
+| `unity-dive-guidance` | Ориентиры вылазки, приоритет опасности и маршрута к корпусу | `fixed` |
+| `unity-fish-danger` | Атака акулы, контакт с крылаткой, безопасная зона и реакция на сонар | `fixed` |
+| `unity-dive-audio` | Звуковые эффекты приборов, воды и событий вылазки | `planned` |
+| `unity-game-checks` | Изолированная проверка механик в Unity Play | `fixed` |
 
-Статусы и порядок изменения определены в `../DOCUMENTS/APPROACH.md`.
+Порядок изменения определён в [APPROACH.md](../DOCUMENTS/APPROACH.md). Фактические проверки собраны в [CHECKS.md](../DOCUMENTS/CHECKS.md). В шапке указан статус конкретного подхода. Скилл в работе может описывать уже доступную функцию с незакрытой проверкой.
+
+## Что ещё требует проверки
+
+- `unity-bathyscaphe` — ощущение инерции и длительное удержание глубины с установленным балластом.
+- `unity-swimming` — точный расход воздуха на ускорении и при пустой шкале сытости.
+- `unity-dive-audio` — субъективный баланс эффектов и фонового шума на устройстве игрока.
+- `unity-webgl-release` — публичный игровой цикл после отправки версии на GitHub Pages.
+- `new-project-with-ai` — создание игры в отдельной папке по одному промпту.
 
 ## Устройство
 

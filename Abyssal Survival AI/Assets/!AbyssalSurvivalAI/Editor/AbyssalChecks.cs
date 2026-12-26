@@ -1,0 +1,346 @@
+using System;
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using System.Linq;
+using System.Reflection;
+using Object = UnityEngine.Object;
+
+[InitializeOnLoad]
+public static class AbyssalChecks
+{
+    const string Key = "Abyss/Test";
+    static int stage;
+    static int frame;
+    static float started;
+    static PlayerController player;
+    static WorldController world;
+    static WorldContentGenerator content;
+    static ModuleController modules;
+    static BathyscapheController hull;
+    static CockpitController cockpit;
+    static ChestController chest;
+    static Transform lid;
+    static Vector3 pivot;
+    static Vector3 fishStart;
+    static FishController shark;
+
+    static int failures;
+
+    static float frontHeight;
+
+    static AbyssalChecks()
+    {
+        if (Application.isBatchMode && SessionState.GetBool(Key, false))
+            EditorApplication.update += Tick;
+    }
+
+    public static void Run()
+    {
+        if (!Application.isBatchMode || !Application.dataPath.EndsWith("/Abyssal Survival AI/Assets") ||
+            EditorApplication.isPlaying)
+            throw new Exception(Application.dataPath);
+        var definition = AssetDatabase.LoadAssetAtPath<WorldDefinition>("Assets/!AbyssalSurvivalAI/Settings/WorldDefinition.asset");
+        UnityEngine.Random.InitState(401);
+        float worst = 0f;
+        for (int i = 0; i < 64; i++)
+        {
+            var origin = definition.SeedOffset(definition.ChooseSeed());
+            float highest = definition.Height(origin);
+            for (int x = -1; x <= 1; x += 2)
+                for (int z = -1; z <= 1; z += 2)
+                    highest = Mathf.Max(highest, definition.Height(origin + new Vector2(x * 2.5f, z * 5)));
+            float drop = highest + 6.63f - definition.Height(origin + new Vector2(4.5f, 5));
+            worst = Mathf.Max(worst, Mathf.Sqrt(drop * drop + 26.21f));
+        }
+        if (worst > 14f)
+            throw new InvalidOperationException("Error: Ошибка размещения первого сундука " + worst);
+        Debug.Log("[Проверка] Выборка из 64 стартов, максимальная расчётная дальность " + worst);
+        EditorSceneManager.OpenScene("Assets/!AbyssalSurvivalAI/Scenes/Game.unity");
+        if (One<GameManager>())
+            throw new InvalidOperationException("Error: Ошибка изоляции теста, в Game найден GameManager");
+        SessionState.SetBool(Key, true);
+        EditorApplication.EnterPlaymode();
+    }
+
+    static void Check(bool yes, string note)
+    {
+        if (!yes)
+            failures++;
+        Debug.Log("[Проверка] " + (yes ? "OK " : "FAIL ") + note);
+    }
+
+    static T One<T>()
+        where T : Component => Object.FindFirstObjectByType<T>(FindObjectsInactive.Include);
+    static T[] Many<T>()
+        where T : Component => Object.FindObjectsByType<T>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+    static object Call(object owner, string name, params object[] parameters) =>
+        owner.GetType().GetMethod(name, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(owner, parameters);
+    static void Finish(int code)
+    {
+        SessionState.EraseBool(Key);
+        EditorApplication.update -= Tick;
+        EditorApplication.ExitPlaymode();
+        EditorApplication.Exit(code);
+    }
+
+    static void Tick()
+    {
+        if (!EditorApplication.isPlaying || Time.frameCount < 4 || frame == Time.frameCount)
+            return;
+        if (Time.realtimeSinceStartup > 180f)
+        {
+            Debug.LogError("Error: Ошибка ожидания шага " + stage);
+            Finish(3);
+            return;
+        }
+        frame = Time.frameCount;
+        try
+        {
+            if (stage == 0)
+            {
+                CheckEntry();
+                stage++;
+            }
+            else if (stage == 1 && Time.time - started > .08f)
+            {
+                CollectChest();
+                stage++;
+            }
+            else if (stage == 2 && Time.time - started > .24f)
+            {
+                CheckHinge();
+                stage++;
+            }
+            else if (stage == 3 && Time.time - started > 1)
+            {
+                InstallModules();
+                stage++;
+            }
+            else if (stage == 4)
+            {
+                UseConsole();
+                stage++;
+            }
+            else if (stage == 5 && Time.time - started > .3f)
+            {
+                SharkAttack();
+                stage++;
+            }
+            else if (stage == 6 && Time.time - started > 3.1f)
+            {
+                CheckEmergencyAndTerrain();
+                stage++;
+            }
+            else if (stage == 7)
+            {
+                Debug.Log("[Проверка] Всего ошибок " + failures);
+                Finish(failures == 0 ? 0 : 1);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            Finish(2);
+        }
+    }
+
+    static void CheckEntry()
+    {
+        player = One<PlayerController>();
+        hull = One<BathyscapheController>();
+        cockpit = One<CockpitController>();
+        world = One<WorldController>();
+        content = One<WorldContentGenerator>();
+        modules = One<ModuleController>();
+        Check(player.IsInitialized && content.IsInitialized && modules.IsInitialized && hull.IsInitialized &&
+                  world.IsInitialized,
+              "геймплей готов");
+        Check(GameManager.Instance == null, "изолированный запуск без записи PlayerPrefs");
+        Check(hull.Velocity.magnitude < .01f, "начальная скорость " + hull.Velocity);
+        Check(!player.IsSwimming && Many<AudioListener>().Count(x => x.isActiveAndEnabled) == 1, "камера");
+        foreach (float sign in new[] { -1f, 1f })
+        {
+            Vector3 end = hull.transform.position + hull.transform.forward * sign;
+            float gap = hull.DistanceToHull(hull.transform.position + hull.transform.forward * (sign * 6f));
+            Check(Mathf.Abs(gap - 1f) < .01f, "расстояние у торца " + gap);
+            Check(hull.DistanceToHull(end + hull.transform.forward * (sign * 10f)) > 5f, "вне зоны возврата");
+        }
+        var f = Many<FishController>();
+        shark = f.First(item => item.name == "StarterFish_5");
+        fishStart = shark.transform.position;
+        Check(f.Length > 100 && shark.IsPredator,
+              "рыбы " + f.Length + " растения " + content.PlantCount + " сундуки " + content.ChestCount);
+        var save = new GameData();
+        Check(save.TryLoad("{\"version\":1,\"seed\":465}") && save.Seed == 465 && !save.HasPlayerState, "старый сейв");
+        save.MarkResourceCollected("Chest:starter:0");
+        save.MarkModulePurchased("speed");
+        var restored = new GameData();
+        Check(restored.TryLoad(save.ToJson()) && restored.IsResourceCollected("Chest:starter:0") &&
+                  restored.IsModulePurchased("speed"),
+              "JSON v1");
+        player.ExitBathyscaphe();
+        Check(player.IsSwimming && player.CanReturn && world.Observer == player.Swimmer.transform &&
+                  Many<AudioListener>().Count(x => x.isActiveAndEnabled) == 1,
+              "выход");
+        Check(Many<FishController>()
+                  .Where(x => x.gameObject.activeInHierarchy)
+                  .All(x => x.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh &&
+                            x.GetComponentInChildren<SkinnedMeshRenderer>().bones.Length == 4),
+              "сетки и кости");
+        var f1 = Many<FishController>().First(x => x.name == "StarterFish_0");
+        var sk = f1.GetComponentInChildren<SkinnedMeshRenderer>();
+        var tail = sk.bones.First(x => x.name == "Tail");
+        Check(Vector3.Dot(f1.transform.forward, tail.position - f1.transform.position) < 0, "хвост за центром");
+        var anim = f1.GetComponent<Animator>();
+        anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+        anim.Play("Walk", 0, 0);
+        anim.Update(.05f);
+        var angle0 = tail.localRotation;
+        anim.Update(.32f);
+        Check(Quaternion.Angle(angle0, tail.localRotation) > .1f,
+              "Walk поворот хвоста " + Quaternion.Angle(angle0, tail.localRotation));
+        Check(content.Resources().Count(r => r.ResourceId.StartsWith("Chest:starter:")) == 2,
+              "две цели с независимыми ID");
+        var target = content.StarterChest;
+        chest = target.GetComponent<ChestController>();
+        lid = chest.transform.Find("Lid");
+        pivot = lid.position;
+        frontHeight = lid.TransformPoint(0, 0, -1.08f).y;
+        var aim = player.ActiveCamera;
+        var ray = aim.ViewportPointToRay(new Vector3(.5f, .5f, 0));
+        var hitOk = Physics.Raycast(ray, out var hit, 20, ~0, QueryTriggerInteraction.Collide);
+        Check(hitOk && hit.collider.gameObject == target.gameObject,
+              "выходной луч " + hit.collider + " дальность " + hit.distance);
+        player.Swimmer.RestoreState(player.Swimmer.transform.position + ray.direction * Mathf.Max(0, hit.distance - 4),
+                                    player.Swimmer.Yaw, player.Swimmer.Pitch);
+        Physics.SyncTransforms();
+        started = Time.time;
+    }
+
+    static void CollectChest()
+    {
+        var i = One<InteractionController>();
+        Check(i.CollectCurrent() && !i.CollectCurrent() && player.Survival.Coins == 25,
+              "первый сбор и повторный запрос " + i.CurrentTarget);
+        if (!chest.IsOpen)
+            chest.Open(false);
+        started = Time.time;
+    }
+
+    static void CheckHinge()
+    {
+        Check((lid.position - pivot).magnitude < .001f && lid.TransformPoint(0, 0, -1.08f).y > frontHeight,
+              "передняя кромка поднимается, петля неподвижна " + lid.localEulerAngles);
+    }
+
+    static void InstallModules()
+    {
+        Check(Quaternion.Angle(lid.localRotation, Quaternion.Euler(105, 0, 0)) < .01f && !chest.enabled &&
+                  !content.StarterChest.GetComponent<Collider>().enabled,
+              "крышка " + lid.localEulerAngles);
+        Check(Vector3.Distance(shark.transform.position, fishStart) > .01f, "движение рыб");
+        player.Survival.TryAddResource(ResourceType.Chest, 250, "credits");
+        player.Survival.TryAddResource(ResourceType.Plant, 6, "algae");
+        Check(!player.UseGalley(true), "кухня недоступна снаружи");
+        Check(!content.StarterChest.transform.Find("GoldMotes").gameObject.activeSelf, "сигнал пропал при открытии");
+        foreach (var slot in Many<ModuleSlot>())
+        {
+            modules.OpenPurchase(slot);
+            Check(player.Shopping && player.enabled && modules.PurchaseCurrent() && !modules.PurchaseCurrent(),
+                  slot.Definition.Id + " покупка");
+            modules.ClosePurchase();
+            var bounds = slot.GetComponentsInChildren<MeshRenderer>().First(r => r.gameObject.activeInHierarchy).bounds;
+            Check(bounds.size.magnitude < 7 && bounds.size.magnitude > .4f,
+                  "видимый модуль " + slot.name + " " + bounds.size + " центр " +
+                      (bounds.center - hull.transform.position));
+        }
+        Check(hull.MaximumSpeed == 6 && hull.MaximumTurnSpeed == 45 && player.Survival.NutritionMultiplier == 1.5f,
+              "эффекты");
+        player.Swimmer.RestoreState(hull.transform.position + hull.transform.forward * 6f, 0, 0);
+        Check(player.TryReturnToCockpit(), "возврат у носа");
+    }
+
+    static void UseConsole()
+    {
+        var camera = player.ActiveCamera;
+        Physics.SyncTransforms();
+        foreach (var c in Many<CockpitControl>().OrderBy(c => c.ControlType))
+        {
+            var screen = camera.WorldToScreenPoint(c.GetComponent<Collider>().bounds.center);
+            var hit = Call(cockpit, "FindControl", (Vector2)screen) as CockpitControl;
+            Check(c == hit && screen.z > 0 && screen.x > 0 && screen.x < Screen.width && screen.y > 0 &&
+                      screen.y < Screen.height,
+                  c.name + "->" + hit + " " + screen + " размер " + c.HitArea.bounds.size);
+            Call(cockpit, "Activate", c);
+            if (c.ControlType == CockpitControlType.Cook)
+                Check(player.Survival.Food == 1 && player.Survival.Biomass == 3, "готовка");
+            if (c.ControlType == CockpitControlType.Eat)
+                Check(player.Survival.Food == 0 && player.Survival.Hunger > 99, "еда");
+            if (c.ControlType == CockpitControlType.Ascend)
+                Check(hull.VerticalInput == 1, "подъём");
+            if (c.ControlType == CockpitControlType.Descend)
+                Check(hull.VerticalInput == -1, "спуск");
+        }
+        Check(modules.ScanActive && !modules.TriggerScan() && !modules.SonarReady && !modules.TriggerSonar(),
+              "скан и импульс");
+        hull.SetVerticalInput(0);
+        Check(hull.LeftMotorLevel == 0 && hull.RightMotorLevel == 0, "Stop");
+        var control = Many<CockpitControl>().First(x => x.ControlType == CockpitControlType.LeftMotor);
+        for (int l = 1; l <= 3; l++)
+        {
+            Call(cockpit, "Activate", control);
+            Physics.SyncTransforms();
+            var p = camera.WorldToScreenPoint(control.HitArea.bounds.center);
+            Check(hull.LeftMotorLevel == l % 3 && Call(cockpit, "FindControl", (Vector2)p) as CockpitControl == control,
+                  "клик по рычагу " + l % 3 + " " + p);
+        }
+        Check(shark.ApplyScare(shark.transform.position, 2, .2f) && shark.IsScared, "отпугивание");
+        player.ExitBathyscaphe();
+        Check(!player.TryHit(18, true), "защита возле люка");
+        player.Swimmer.RestoreState(hull.transform.position + Vector3.right * 16 + Vector3.up * 20, 0, 0);
+        started = Time.time;
+    }
+
+    static void SharkAttack()
+    {
+        float oxygen = player.Survival.Oxygen;
+        shark.transform.position = player.Swimmer.transform.position + Vector3.forward * 2;
+        Physics.SyncTransforms();
+        Call(shark, "ApplyMotion", 0f);
+        Check(Mathf.Abs(player.Survival.Oxygen - oxygen + 18) < .01f && !player.TryHit(8, false),
+              "атака и пауза " + (oxygen - player.Survival.Oxygen));
+
+        started = Time.time;
+    }
+
+    static void CheckEmergencyAndTerrain()
+    {
+        float oxygen = player.Survival.Oxygen;
+        var lion = Many<FishController>().First(x => x.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh.name ==
+                                                     "LionfishMesh");
+        lion.transform.position = player.Swimmer.transform.position + Vector3.right * .8f;
+        Physics.SyncTransforms();
+        Call(lion, "ApplyMotion", 0f);
+        Check(Mathf.Abs(player.Survival.Oxygen - oxygen + 8) < .01f, "крылатка при касании");
+        var slot = Many<ModuleSlot>()[0];
+        slot.SetPurchased(false);
+        modules.OpenPurchase(slot);
+        player.Survival.ConsumeOxygen(200);
+        Check(!player.Shopping && !player.IsSwimming && player.enabled && world.Observer == hull.transform,
+              "аварийный возврат из покупки");
+
+        hull.transform.position = new Vector3(500.1f, -36f, 0);
+        Physics.SyncTransforms();
+        float absolute = hull.transform.position.x;
+        world.RecenterObserver();
+        Check(Math.Abs(hull.transform.position.x + world.WorldOffset.x - absolute) < .01f,
+              "перенос корпуса " + world.WorldOffset + " " + world.LastGenerationMilliseconds + " мс");
+        var plants = content.Resources()
+                         .Where(r => r.ResourceType == ResourceType.Plant && r.transform.position.x > 400)
+                         .ToList();
+        var err =
+            plants.Max(r => Mathf.Abs(r.transform.position.y - world.SampleSurfaceHeight(r.transform.position) - .02f));
+        Check(err < .01f, "новые растения " + plants.Count + " максимальная ошибка " + err);
+    }
+}

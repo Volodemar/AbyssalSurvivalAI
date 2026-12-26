@@ -7,6 +7,7 @@ public sealed class WorldController : MonoBehaviour
     [SerializeField] private Terrain terrain;
     [SerializeField] private Transform observer;
 
+    private TerrainData runtimeTerrain;
     private Vector2 seedOffset;
     private float[,] cachedHeights;
     private Vector2 cachedOffset;
@@ -34,9 +35,11 @@ public sealed class WorldController : MonoBehaviour
         }
 
         int seed = GameManager.Instance != null ? GameManager.Instance.GameData.Seed : 0;
-        System.Random random = new System.Random(seed);
-        seedOffset = new Vector2((float)random.NextDouble() * 10000f, (float)random.NextDouble() * 10000f);
+        seedOffset = definition.SeedOffset(seed);
         WorldOffset = GameManager.Instance != null ? GameManager.Instance.GameData.WorldOffset : Vector2.zero;
+        runtimeTerrain = Instantiate(terrain.terrainData);
+        terrain.terrainData = runtimeTerrain;
+        terrain.GetComponent<TerrainCollider>().terrainData = runtimeTerrain;
         hasCachedHeights = false;
         GenerateTerrain();
         IsInitialized = true;
@@ -44,9 +47,7 @@ public sealed class WorldController : MonoBehaviour
 
     public float SampleHeight(Vector3 localPosition)
     {
-        float x = (localPosition.x + WorldOffset.x + seedOffset.x) * definition.NoiseScale;
-        float z = (localPosition.z + WorldOffset.y + seedOffset.y) * definition.NoiseScale;
-        return definition.BaseHeight + Mathf.PerlinNoise(x, z) * definition.HeightRange;
+        return definition.Height(new Vector2(localPosition.x, localPosition.z) + WorldOffset + seedOffset);
     }
 
     public float SampleSurfaceHeight(Vector3 localPosition)
@@ -125,14 +126,20 @@ public sealed class WorldController : MonoBehaviour
         else
             observer.position += localShift;
         WorldOffset += new Vector2(shiftX, shiftZ);
-        Recentered?.Invoke(localShift);
         GenerateTerrain();
+        Recentered?.Invoke(localShift);
 
         if (GameManager.Instance != null)
         {
             GameManager.Instance.GameData.SetWorldOffset(WorldOffset);
             GameManager.Instance.SaveService.Save();
         }
+    }
+
+    private void OnDestroy()
+    {
+        if (runtimeTerrain != null)
+            Destroy(runtimeTerrain);
     }
 
     private void LateUpdate()

@@ -1,165 +1,208 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using static CockpitControlType;
 
 public sealed class CockpitController : MonoBehaviour
 {
     [SerializeField] private Camera playerCamera;
     [SerializeField] private BathyscapheController bathyscaphe;
+    [SerializeField] private ModuleController modules;
+    [SerializeField] private PlayerController player;
     [SerializeField] private TMP_Text statusText;
+    [SerializeField] private Transform speedNeedle;
     [SerializeField] private float edgeSize = 0.04f;
-    [SerializeField] private float cameraTurnSpeed = 20f;
+    [SerializeField] private float cameraTurnSpeed = 28f;
+    [SerializeField] private float centerPitch = 9f;
 
     private CockpitControl[] controls;
-    private CockpitControl hovered;
     private CockpitControl captured;
     private float cameraYaw;
     private float cameraPitch;
     private bool hasMousePosition;
 
+    public string Hint { get; private set; }
+
     private void Awake()
     {
         controls = GetComponentsInChildren<CockpitControl>(true);
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
-    }
-
-    private void Start()
-    {
-        UpdateStatus();
     }
 
     private void Update()
     {
-        if (Mouse.current == null || playerCamera == null || bathyscaphe == null)
+        if (!player.IsInitialized || !modules.IsInitialized || Mouse.current == null)
             return;
+        float speed = Mathf.Clamp01(bathyscaphe.Velocity.magnitude / 6f);
+        speedNeedle.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(132f, -132f, speed));
+        var mouse = Mouse.current;
+        Vector2 cursor = mouse.position.ReadValue();
+        hasMousePosition |= mouse.delta.ReadValue().sqrMagnitude > 0f || cursor.x > 0f && cursor.y > 0f;
 
-        Vector2 mousePosition = Mouse.current.position.ReadValue();
-        if (Mouse.current.delta.ReadValue().sqrMagnitude > 0f || (mousePosition.x > 0f && mousePosition.y > 0f))
-            hasMousePosition = true;
+        foreach (var control in controls)
+        {
+            bool visible = control.ControlType switch
+            {
+                Ascend or Descend => modules.HasVerticalModule,
+                Scan => modules.HasScannerModule,
+                Sonar => modules.HasSonarModule,
+                _ => true
+            };
+            if (control.gameObject.activeSelf != visible)
+                control.gameObject.SetActive(visible);
+        }
 
-        CockpitControl target = hasMousePosition ? FindControl(mousePosition) : null;
-        SetHovered(target);
-        if (Mouse.current.leftButton.wasPressedThisFrame)
+        CockpitControl target = hasMousePosition ? FindControl(cursor) : null;
+        if (mouse.leftButton.wasPressedThisFrame && target && Available(target.ControlType))
         {
             captured = target;
-            if (captured != null)
-                Activate(captured);
+            Activate(target);
         }
-        if (Mouse.current.leftButton.wasReleasedThisFrame)
-            captured = null;
-        if (Mouse.current.rightButton.wasPressedThisFrame)
-            ResetView();
+        if (!mouse.leftButton.isPressed)
+            Release();
+        else if (captured && captured.ControlType is Ascend or Descend)
+            captured.Press();
+        foreach (var c in controls)
+            if (c.gameObject.activeSelf)
+                c.Indicate(c == target || c == captured, Available(c.ControlType));
 
-        UpdateCamera(mousePosition);
+        Hint = target != null ? Describe(target.ControlType) : "";
+        if (mouse.rightButton.wasPressedThisFrame)
+            ResetView();
+        else if (!captured && hasMousePosition && Application.isFocused)
+            UpdateCamera(cursor);
     }
 
-    private CockpitControl FindControl(Vector2 mousePosition)
+    private bool Available(CockpitControlType type)
     {
-        if (mousePosition.x < 0f || mousePosition.y < 0f || mousePosition.x > Screen.width || mousePosition.y > Screen.height)
-            return null;
-
-        Ray ray = playerCamera.ScreenPointToRay(mousePosition);
-        CockpitControl closest = null;
-        float closestDistance = float.MaxValue;
-        foreach (CockpitControl control in controls)
+        return type switch
         {
-            RaycastHit hit;
-            if (!control.GetComponent<Collider>().Raycast(ray, out hit, 8f))
-                continue;
+            Cook => player.Survival.CanCook,
+            Eat => player.Survival.CanEat,
+            Sonar => modules.SonarReady,
+            Scan => !modules.ScanActive,
+            _ => true
+        };
+    }
 
-            Vector3 screen = playerCamera.WorldToScreenPoint(control.GetComponent<Collider>().bounds.center);
-            float distance = (new Vector2(screen.x, screen.y) - mousePosition).sqrMagnitude;
-            if (distance < closestDistance)
-            {
-                closestDistance = distance;
-                closest = control;
-            }
+    private string Describe(CockpitControlType type)
+    {
+        var life = player.Survival;
+        return type switch
+        {
+            LeftMotor => "Левый двигатель    /    0 • 1 • 2",
+            RightMotor => "Правый двигатель    /    0 • 1 • 2",
+            Stop => "Стоп    /    Сбросить тягу",
+            Cook => life.CanCook ? $"Приготовить еду    /    -{life.RecipeCost} биомассы" : $"Для готовки нужна биомасса    {life.Biomass}/{life.RecipeCost}",
+            Eat => life.CanEat ? $"Поесть    /    +{life.Serving:0.#} сытости" : life.Food == 0 ? "Сначала приготовьте еду" : "Вы сыты",
+            Ascend => "Удерживайте для подъёма",
+            Descend => "Удерживайте для спуска",
+            Scan => "Сканирование    /    Радиус 100 м",
+            Sonar => modules.SonarReady ? "Отпугнуть акул    /    Радиус 60 м" : $"Зарядка сонара    {Mathf.CeilToInt(modules.Cooldown)} с",
+            _ => ""
+        };
+    }
+
+    private CockpitControl FindControl(Vector2 position)
+    {
+        if (position.x < 0f || position.y < 0f || position.x > Screen.width || position.y > Screen.height)
+            return null;
+        Ray ray = playerCamera.ScreenPointToRay(position);
+        CockpitControl closest = null;
+        float distance = 8f;
+        foreach (var control in controls)
+        {
+            if (!control.isActiveAndEnabled || !control.HitArea.Raycast(ray, out RaycastHit hit, distance))
+                continue;
+            closest = control;
+            distance = hit.distance;
         }
         return closest;
     }
 
-    private void SetHovered(CockpitControl target)
-    {
-        if (hovered == target)
-            return;
-
-        if (hovered != null)
-            hovered.SetHovered(false);
-        hovered = target;
-        if (hovered != null)
-            hovered.SetHovered(true);
-    }
-
     private void Activate(CockpitControl control)
     {
-        if (control.ControlType == CockpitControlType.Stop)
+        if (control.ControlType != Cook && control.ControlType != Eat)
+            player.Feedback.Click();
+        switch (control.ControlType)
         {
-            bathyscaphe.Stop();
-            control.PressStop();
-            foreach (CockpitControl item in controls)
-                item.SetLevel(0);
+            case LeftMotor:
+                bathyscaphe.SetLeftMotorLevel((bathyscaphe.LeftMotorLevel + 1) % 3);
+                break;
+            case RightMotor:
+                bathyscaphe.SetRightMotorLevel((bathyscaphe.RightMotorLevel + 1) % 3);
+                break;
+            case Stop:
+                bathyscaphe.Stop();
+                break;
+            case Cook:
+            case Eat:
+                player.UseGalley(control.ControlType == Cook);
+                break;
+            case Ascend:
+            case Descend:
+                modules.SetVerticalInput(control.ControlType == Ascend ? 1f : -1f);
+                break;
+            case Scan:
+                modules.TriggerScan();
+                break;
+            case Sonar:
+                modules.TriggerSonar();
+                break;
         }
-        else
-        {
-            bool isLeft = control.ControlType == CockpitControlType.LeftMotor;
-            int next = ((isLeft ? bathyscaphe.LeftMotorLevel : bathyscaphe.RightMotorLevel) + 1) % 3;
-            if (isLeft)
-                bathyscaphe.SetLeftMotorLevel(next);
-            else
-                bathyscaphe.SetRightMotorLevel(next);
-            control.SetLevel(next);
-        }
-
-        UpdateStatus();
+        control.Press();
+        SyncMotors();
     }
 
-    private void UpdateCamera(Vector2 mousePosition)
+    private void SyncMotors()
     {
-        if (!hasMousePosition)
+        foreach (var control in controls)
         {
-            if (Keyboard.current == null)
-                return;
-
-            float horizontal = (Keyboard.current.dKey.isPressed ? 1f : 0f) - (Keyboard.current.aKey.isPressed ? 1f : 0f);
-            float vertical = (Keyboard.current.wKey.isPressed ? 1f : 0f) - (Keyboard.current.sKey.isPressed ? 1f : 0f);
-            cameraYaw += horizontal * cameraTurnSpeed * Time.deltaTime;
-            cameraPitch -= vertical * cameraTurnSpeed * Time.deltaTime;
+            if (control.ControlType == LeftMotor)
+                control.SetLevel(bathyscaphe.LeftMotorLevel);
+            if (control.ControlType == RightMotor)
+                control.SetLevel(bathyscaphe.RightMotorLevel);
         }
-        else
-        {
-            Vector2 normalized = new Vector2(mousePosition.x / Screen.width, mousePosition.y / Screen.height);
-            if (normalized.x <= edgeSize)
-                cameraYaw -= cameraTurnSpeed * Time.deltaTime;
-            else if (normalized.x >= 1f - edgeSize)
-                cameraYaw += cameraTurnSpeed * Time.deltaTime;
+        if (statusText)
+            statusText.text = $"Л  {bathyscaphe.LeftMotorLevel}   /   {bathyscaphe.RightMotorLevel}  П";
+    }
 
-            if (normalized.y <= edgeSize)
-                cameraPitch += cameraTurnSpeed * Time.deltaTime;
-            else if (normalized.y >= 1f - edgeSize)
-                cameraPitch -= cameraTurnSpeed * Time.deltaTime;
-        }
-
+    private void UpdateCamera(Vector2 cursor)
+    {
+        var normalized = new Vector2(cursor.x / Screen.width, cursor.y / Screen.height);
+        if (normalized.x < 0f || normalized.y < 0f || normalized.x > 1f || normalized.y > 1f)
+            return;
+        float step = cameraTurnSpeed * Time.deltaTime;
+        cameraYaw += normalized.x <= edgeSize ? -step : normalized.x >= 1f - edgeSize ? step : 0f;
+        cameraPitch += normalized.y <= edgeSize ? step : normalized.y >= 1f - edgeSize ? -step : 0f;
         cameraYaw = Mathf.Clamp(cameraYaw, -70f, 70f);
         cameraPitch = Mathf.Clamp(cameraPitch, -40f, 40f);
         playerCamera.transform.localRotation = Quaternion.Euler(cameraPitch, cameraYaw, 0f);
     }
 
-    private void UpdateStatus()
-    {
-        if (statusText != null)
-            statusText.text = $"LEFT {bathyscaphe.LeftMotorLevel}   RIGHT {bathyscaphe.RightMotorLevel}\nКЛИК — ПОЗИЦИЯ 0 / 1 / 2   STOP — ТОРМОЖЕНИЕ   ПКМ — ВЗГЛЯД ВПЕРЕД";
-    }
-
     public void ResetView()
     {
         cameraYaw = 0f;
-        cameraPitch = 0f;
+        cameraPitch = centerPitch;
+        playerCamera.transform.localRotation = Quaternion.Euler(centerPitch, 0f, 0f);
+        SyncMotors();
+    }
+
+    private void Release()
+    {
+        if (captured && captured.ControlType is Ascend or Descend)
+            modules.SetVerticalInput(0f);
+        captured = null;
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused)
+            Release();
     }
 
     private void OnDisable()
     {
-        SetHovered(null);
-        captured = null;
+        Release();
+        Hint = "";
     }
 }

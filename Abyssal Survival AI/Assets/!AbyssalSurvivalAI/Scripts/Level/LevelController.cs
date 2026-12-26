@@ -3,7 +3,6 @@ using UnityEngine;
 
 public sealed class LevelController : MonoBehaviour
 {
-    [SerializeField] private TMPro.TMP_Text seedText;
     [SerializeField] private WorldController world;
     [SerializeField] private WorldContentGenerator worldContent;
     [SerializeField] private BathyscapheController bathyscaphe;
@@ -36,9 +35,6 @@ public sealed class LevelController : MonoBehaviour
             Debug.LogError("Error: В Game не назначен ModuleController");
         else
             modules.Initialize();
-
-        if (seedText != null && GameManager.Instance != null)
-            seedText.text = "ABYSSAL SURVIVAL AI\nGAME\nSEED " + GameManager.Instance.GameData.Seed;
 
         yield return null;
         if (GameManager.Instance != null)

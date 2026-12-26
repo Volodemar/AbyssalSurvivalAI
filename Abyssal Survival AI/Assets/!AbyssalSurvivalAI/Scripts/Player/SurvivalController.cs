@@ -16,6 +16,11 @@ public sealed class SurvivalController : MonoBehaviour
     private float nutritionMultiplier = 1f;
 
     public event Action OxygenDepleted;
+    public bool Boosting { get; set; }
+    public bool CanCook => !isSwimming && Biomass >= biomassPerFood;
+    public bool CanEat => !isSwimming && Food > 0 && Hunger < maximumHunger;
+    public int RecipeCost => biomassPerFood;
+    public float Serving => hungerPerFood * nutritionMultiplier;
     public float Oxygen { get; private set; } = 100f;
     public float MaximumOxygen => maximumOxygen;
     public int Coins { get; private set; }
@@ -44,6 +49,7 @@ public sealed class SurvivalController : MonoBehaviour
     public void SetSwimming(bool value)
     {
         isSwimming = value;
+        Boosting = false;
         if (!value)
             depleted = false;
     }
@@ -78,7 +84,7 @@ public sealed class SurvivalController : MonoBehaviour
 
     public bool TryCookFood()
     {
-        if (Biomass < biomassPerFood)
+        if (!CanCook)
             return false;
 
         Biomass -= biomassPerFood;
@@ -88,11 +94,11 @@ public sealed class SurvivalController : MonoBehaviour
 
     public bool TryEatFood()
     {
-        if (Food <= 0 || Hunger >= maximumHunger)
+        if (!CanEat)
             return false;
 
         Food--;
-        Hunger = Mathf.Min(maximumHunger, Hunger + hungerPerFood * nutritionMultiplier);
+        Hunger = Mathf.Min(maximumHunger, Hunger + Serving);
         return true;
     }
 
@@ -102,8 +108,17 @@ public sealed class SurvivalController : MonoBehaviour
             return;
 
         Hunger = Mathf.Max(0f, Hunger - hungerDrainPerSecond * Time.deltaTime);
-        float change = isSwimming ? -oxygenDrainPerSecond : oxygenRefillPerSecond;
-        Oxygen = Mathf.Clamp(Oxygen + change * Time.deltaTime, 0f, maximumOxygen);
+        if (isSwimming)
+            ConsumeOxygen(oxygenDrainPerSecond * (Boosting ? 2f : 1f) * Time.deltaTime);
+        else
+            Oxygen = Mathf.Min(maximumOxygen, Oxygen + oxygenRefillPerSecond * Time.deltaTime);
+    }
+
+    public void ConsumeOxygen(float amount)
+    {
+        if (!isSwimming || amount <= 0f)
+            return;
+        Oxygen = Mathf.Max(0f, Oxygen - amount);
         if (isSwimming && Oxygen <= 0f && !depleted)
         {
             depleted = true;

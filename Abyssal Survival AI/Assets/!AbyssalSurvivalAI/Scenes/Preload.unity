@@ -163,6 +163,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   sceneLoader: {fileID: 41806121}
+  worldDefinition: {fileID: 11400000, guid: 2a61137cadd8d98d9945c4600b3be3a5, type: 2}
 --- !u!4 &41806123
 Transform:
   m_ObjectHideFlags: 0

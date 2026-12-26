@@ -20,4 +20,5 @@ MonoBehaviour:
   minimumHeightAboveSeabed: 9
   maximumHeightAboveSeabed: 24
   isPredator: 0
+  contactOxygenLoss: 8
   biomassValue: 3

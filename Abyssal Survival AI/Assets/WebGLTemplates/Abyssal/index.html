@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; background:#020e19; color:#e7fff8; font:16px system-ui; overflow:hidden }
+    main { height:100dvh; display:grid; place-items:center }
+    canvas { display:block; width:min(100vw,177.778dvh); height:min(62.5vw,100dvh); outline:none }
+    section { position:fixed; inset:0; display:grid; align-content:center; justify-items:center; background:radial-gradient(ellipse at 63% 0%,#104358,#041724 69%); gap:1.6rem }
+    section[hidden] { display:none }
+    strong { font-size:clamp(34px,6vw,80px); letter-spacing:.11em }
+    progress { width:min(56vw,350px); height:6px; border:0; background:#264452; accent-color:#74efda }
+    progress::-webkit-progress-bar { background:#264452 }
+    progress::-webkit-progress-value { background:#74efda }
+    span { color:#b8d7dc; font-size:14px; letter-spacing:.06em }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="unity-canvas" tabindex="0" aria-label="Abyssal Survival AI"></canvas>
+    <section><strong>ABYSSAL</strong><progress max="1" value="0"></progress><span>Подготовка к погружению</span></section>
+  </main>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    const canvas = document.querySelector("canvas")
+    const cover = document.querySelector("section")
+    const progress = document.querySelector("progress")
+    canvas.addEventListener("contextmenu", event => event.preventDefault())
+    createUnityInstance(canvas, {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "{{{ COMPANY_NAME }}}",
+      productName: "{{{ PRODUCT_NAME }}}",
+      productVersion: "{{{ PRODUCT_VERSION }}}",
+      autoSyncPersistentDataPath: true,
+      devicePixelRatio: Math.min(1.5, window.devicePixelRatio)
+    }, value => progress.value = value).then(() => {
+      cover.hidden = true
+      canvas.focus()
+    }).catch(error => {
+      cover.querySelector("span").textContent = "Не удалось загрузить игру. Проверьте поддержку WebGL 2."
+      console.error(error)
+    })
+  </script>
+</body>
+</html>

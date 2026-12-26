@@ -34,7 +34,7 @@ public sealed class ResourceCollectible : MonoBehaviour
             targetCollider = GetComponent<Collider>();
         targetCollider.enabled = true;
         if (wasCollected)
-            MarkCollected();
+            MarkCollected(true);
     }
 
     public bool Collect()
@@ -42,7 +42,7 @@ public sealed class ResourceCollectible : MonoBehaviour
         if (collected)
             return false;
 
-        MarkCollected();
+        MarkCollected(false);
         return true;
     }
 
@@ -55,7 +55,7 @@ public sealed class ResourceCollectible : MonoBehaviour
         transform.localScale = initialScale * (hovered ? 1.08f : 1f);
     }
 
-    private void MarkCollected()
+    private void MarkCollected(bool restoring)
     {
         collected = true;
         hovered = false;
@@ -63,7 +63,7 @@ public sealed class ResourceCollectible : MonoBehaviour
         if (targetCollider != null)
             targetCollider.enabled = false;
         if (chest != null)
-            chest.SetOpen(true);
+            chest.Open(restoring);
         else
             gameObject.SetActive(false);
     }

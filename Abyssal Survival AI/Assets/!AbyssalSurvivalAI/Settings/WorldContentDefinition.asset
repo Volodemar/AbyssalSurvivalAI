@@ -17,12 +17,10 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 021ef4fc34abfaf8ca67dabd799b3330, type: 3}
   - {fileID: 919132149155446097, guid: 2e8f2ac4f30882f1cb02d093ba781ec3, type: 3}
   - {fileID: 919132149155446097, guid: 6160816808c10caf5907f043819702d0, type: 3}
-  fishPrefabs:
-  - {fileID: 919132149155446097, guid: cc1a23b0cc6b147a7b5add31c4c54b34, type: 3}
-  - {fileID: 919132149155446097, guid: 790fef407e0a4b0608fd40d9611b76b2, type: 3}
-  - {fileID: 919132149155446097, guid: 7d811c893d44457b1b9899ea9f02bc68, type: 3}
-  - {fileID: 919132149155446097, guid: 5cbce6c6f4b44d8bf94207e0475b076a, type: 3}
-  - {fileID: 919132149155446097, guid: b99dde4aabacf3267b7fc27fa2c5c401, type: 3}
+  reefPrefabs:
+  - {fileID: 2726794801335162560, guid: 0cf1de9c611b0f38a8662f0a9477adaa, type: 3}
+  - {fileID: 2793945451755440680, guid: 081b2a018ccb4a5fdaf1818a9f11f2a0, type: 3}
+  - {fileID: 266670639095389984, guid: 1914d84009b755645834d86be5bc3872, type: 3}
   chestPrefab: {fileID: 919132149155446097, guid: c4c7ee6c6ee2703609e4f1af552fc429, type: 3}
   fishDefinitions:
   - {fileID: 11400000, guid: d5c0798941644a9298220470c6fbf9cc, type: 2}

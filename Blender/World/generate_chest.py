@@ -1,101 +1,59 @@
-import bpy
-import os
-from mathutils import Vector
+import sys
+from pathlib import Path
 
-root = os.path.dirname(os.path.abspath(__file__))
-repo = os.path.dirname(os.path.dirname(root))
-output = os.path.join(repo, "Abyssal Survival AI", "Assets", "!AbyssalSurvivalAI", "Models", "World", "Chest.fbx")
-bpy.ops.object.select_all(action="SELECT")
-bpy.ops.object.delete(use_global=False)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from geometry import Geometry, reset, export_static, blend
+from math import pi, tau, sin, cos
+from mathutils import Vector, Matrix
 
-
-def material(name, color, metallic, roughness):
-    result = bpy.data.materials.new(name)
-    result.use_nodes = True
-    nodes = result.node_tree.nodes
-    nodes.clear()
-    output_node = nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-    result.node_tree.links.new(bsdf.outputs["BSDF"], output_node.inputs["Surface"])
-    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
-    bsdf.inputs["Metallic"].default_value = metallic
-    bsdf.inputs["Roughness"].default_value = roughness
-    return result
-
-
-def assign(obj, mat):
-    obj.data.materials.append(mat)
-    return obj
-
-
-def cube(name, location, dimensions, mat, bevel=0.025):
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=location)
-    obj = bpy.context.object
-    obj.name = name
-    obj.dimensions = dimensions
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    assign(obj, mat)
-    if bevel > 0:
-        modifier = obj.modifiers.new("EdgeBevel", "BEVEL")
-        modifier.width = bevel
-        modifier.segments = 2
-    return obj
-
-
-def cylinder(name, location, radius, depth, mat):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=radius, depth=depth, location=location)
-    obj = bpy.context.object
-    obj.name = name
-    assign(obj, mat)
-    bevel = obj.modifiers.new("EdgeBevel", "BEVEL")
-    bevel.width = 0.01
-    bevel.segments = 2
-    return obj
-
-
-def parent_keep(obj, parent):
-    bpy.context.view_layer.update()
-    matrix = obj.matrix_world.copy()
-    obj.parent = parent
-    obj.matrix_world = matrix
-
-
-def join(name, objects):
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in objects:
-        obj.select_set(True)
-    bpy.context.view_layer.objects.active = objects[0]
-    bpy.ops.object.join()
-    result = bpy.context.object
-    result.name = name
-    return result
-
-
-wood = material("ChestDarkWood", (0.12, 0.075, 0.035), 0.05, 0.72)
-metal = material("ChestMetal", (0.08, 0.28, 0.32), 0.72, 0.32)
-gold = material("ChestGold", (0.95, 0.62, 0.08), 0.8, 0.24)
-root_object = bpy.data.objects.new("ChestRoot", None)
-bpy.context.collection.objects.link(root_object)
-parts = [cube("ChestBase", (0.0, 0.0, 0.35), (1.35, 0.95, 0.7), wood, 0.06)]
-for x in (-0.55, 0.55):
-    parts.append(cube("ChestBand", (x, 0.0, 0.36), (0.09, 1.0, 0.72), metal, 0.015))
-parts.append(cube("ChestLock", (0.0, -0.51, 0.52), (0.2, 0.08, 0.25), gold, 0.025))
-base = join("Base", parts)
-parent_keep(base, root_object)
-lid_pivot = bpy.data.objects.new("Lid", None)
-bpy.context.collection.objects.link(lid_pivot)
-lid_pivot.location = (0.0, 0.45, 0.7)
-parent_keep(lid_pivot, root_object)
-lid = cube("LidMesh", (0.0, 0.0, 0.82), (1.38, 0.98, 0.26), metal, 0.07)
-parent_keep(lid, lid_pivot)
-gold_root = bpy.data.objects.new("Gold", None)
-bpy.context.collection.objects.link(gold_root)
-parent_keep(gold_root, root_object)
-for index in range(12):
-    x = (index % 4 - 1.5) * 0.22
-    y = (index // 4 - 1) * 0.2
-    coin = cylinder("GoldCoin", (x, y, 0.72 + (index % 3) * 0.025), 0.1, 0.035, gold)
-    parent_keep(coin, gold_root)
-bpy.ops.object.select_all(action="SELECT")
-bpy.ops.export_scene.fbx(filepath=output, use_selection=True, global_scale=1.0, apply_unit_scale=True, axis_forward="-Z", axis_up="Y", use_mesh_modifiers=True)
-print(output)
+reset()
+wood = "965237"
+cedar = "C27742"
+iron = "274455"
+brass = "F6AD46"
+dark = "132635"
+base = Geometry()
+base.box((0,0,.1),(1.72,1.08,.18),iron,.05)
+for side in (-1,1):
+    for i in range(3):
+        base.box((0,side*.476,.25+i*.155),(1.68,.105,.15),wood if i%2 else cedar)
+        base.box((side*.781,0,.25+i*.155),(.11,.88,.15),cedar if i%2 else wood)
+    for x in (-.77,-.5,.5,.77):
+        base.box((x,side*.531,.38),(.106,.06,.58),iron)
+        for z in (.23,.54):
+            base.tube((x,side*.55,z),(x,side*.58,z),.024,brass,n=8)
+    base.box((side*.847,0,.37),(.06,1.06,.53),iron)
+    base.box((side*.88,0,.4),(.05,.46,.15),brass)
+    base.tube((side*.32,-.54,.69),(side*.66,-.54,.69),.056,brass,n=16)
+    base.box((0,side*.49,.636),(1.74,.128,.088),brass)
+    base.box((side*.797,0,.636),(.14,.9,.088),brass)
+base.box((0,.568,.485),(.285,.08,.31),iron,.038)
+base.box((0,.615,.485),(.195,.035,.19),brass,.02)
+base.tube((0,.63,.495),(0,.66,.495),.044,dark)
+base.object("Base")
+lid = Geometry()
+for i in range(12):
+    a = (i+.5)*pi/12
+    lid.box((0,.54-.525*cos(a),.04+.304*sin(a)),(1.73,.155,.086),wood if i%2 else cedar,.012,Matrix.Rotation(pi/2-a,3,"X"))
+for x in (-.808,-.51,.51,.808):
+    for i in range(12):
+        a,b = i*pi/12,(i+1)*pi/12
+        lid.tube((x,.54-.54*cos(a),.05+.336*sin(a)),(x,.54-.54*cos(b),.05+.336*sin(b)),.063,brass if abs(x)>.7 else iron,n=8,smooth=False)
+    if abs(x)>.7:
+        rows=[]
+        for X in (x-.054,x+.054):
+            rows.append([lid.add((X,.54-.524*cos(i*pi/12),.04+.305*sin(i*pi/12)),cedar) for i in range(13)])
+        lid.shell(rows)
+lid.box((0,.54,.041),(1.744,1.075,.082),iron)
+lid.box((0,.54,.012),(1.52,.88,.023),wood)
+lid.box((0,1.084,.092),(1.742,.044,.09),brass)
+lid.tube((-.76,0,0),(.76,0,0),.04,iron,n=16)
+lid.object("LidMesh")
+gold = Geometry()
+gold.box((0,0,.37),(1.49,.87,.38),"BC751C")
+for x in range(-4,5):
+    for y in range(-2,3):
+        h=.573+((x*7+y*5)%4)*.018
+        gold.tube((x*.162,y*.162,.54),(x*.162,y*.162,h),.083,brass,n=10,end_color="FFE16A" if (x+y)%3 else "FFB228")
+gold.object("Gold")
+export_static("Chest")

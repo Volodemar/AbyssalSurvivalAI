@@ -17,9 +17,9 @@ public sealed class UIWindowModule : UIWindow
         closeButton.interactable = true;
         titleText.text = definition.DisplayName;
         descriptionText.text = definition.Description;
-        costText.text = purchased ? "УСТАНОВЛЕНО" : "СТОИМОСТЬ: " + definition.Cost + " МОНЕТ";
+        costText.text = purchased ? "УСТАНОВЛЕНО" : definition.Cost + " монет" + (canAfford ? "" : "   /   Недостаточно монет");
         buyButton.interactable = canAfford && !purchased;
-        buyText.text = purchased ? "КУПЛЕНО" : "КУПИТЬ";
+        buyText.text = purchased ? "Установлено" : "Установить";
     }
 
     private void OnEnable()

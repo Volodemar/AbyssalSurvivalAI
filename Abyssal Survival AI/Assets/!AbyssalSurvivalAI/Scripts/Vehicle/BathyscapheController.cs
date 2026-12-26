@@ -14,6 +14,7 @@ public sealed class BathyscapheController : MonoBehaviour
     [SerializeField] private float maximumVerticalSpeed = 3f;
     [SerializeField] private float autosaveInterval = 5f;
 
+    private Collider hull;
     private float nextSaveTime;
     private float baseAcceleration;
     private float baseMaximumSpeed;
@@ -40,6 +41,7 @@ public sealed class BathyscapheController : MonoBehaviour
 
     public void Initialize()
     {
+        hull = GetComponent<Collider>();
         baseAcceleration = acceleration;
         baseMaximumSpeed = maximumSpeed;
         baseTurnAcceleration = turnAcceleration;
@@ -74,13 +76,17 @@ public sealed class BathyscapheController : MonoBehaviour
         nextSaveTime = Time.time + autosaveInterval;
     }
 
+    public float DistanceToHull(Vector3 point)
+    {
+        return Vector3.Distance(point, hull.ClosestPoint(point));
+    }
+
     private float FindSafeSpawnY(Vector3 center, float yaw)
     {
         if (world == null)
             return center.y;
 
         float highest = world.SampleSurfaceHeight(center);
-        Collider hull = GetComponent<Collider>();
         float extentX = hull.bounds.size.x * 0.5f;
         float extentZ = hull.bounds.size.z * 0.5f;
         for (int x = -1; x <= 1; x += 2)
@@ -112,6 +118,7 @@ public sealed class BathyscapheController : MonoBehaviour
     {
         leftMotorLevel = 0;
         rightMotorLevel = 0;
+        verticalInput = 0f;
         isBraking = true;
         SaveState();
     }
@@ -178,12 +185,10 @@ public sealed class BathyscapheController : MonoBehaviour
         Vector3 angularVelocity = body.angularVelocity;
         if (isBraking)
         {
-            if (velocity.magnitude > 0.03f)
-                body.AddForce(-velocity.normalized * brakeAcceleration, ForceMode.Acceleration);
-            if (angularVelocity.magnitude > 0.01f)
-                body.AddTorque(-angularVelocity.normalized * brakeAcceleration, ForceMode.Acceleration);
-            if (velocity.magnitude <= 0.03f && angularVelocity.magnitude <= 0.01f)
-                isBraking = false;
+            float step = brakeAcceleration * Time.fixedDeltaTime;
+            velocity = Vector3.MoveTowards(velocity, Vector3.zero, step);
+            angularVelocity = Vector3.MoveTowards(angularVelocity, Vector3.zero, step);
+            isBraking = velocity != Vector3.zero || angularVelocity != Vector3.zero;
         }
 
         Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);

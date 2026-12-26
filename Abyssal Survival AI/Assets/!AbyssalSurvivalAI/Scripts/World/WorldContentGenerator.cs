@@ -37,6 +37,8 @@ public sealed class WorldContentGenerator : MonoBehaviour
     [SerializeField] private WorldController world;
     [SerializeField] private WorldContentDefinition definition;
 
+    [SerializeField] private PlayerController player;
+    private readonly Dictionary<Cell, GameObject> reefs = new Dictionary<Cell, GameObject>();
     private readonly Dictionary<Cell, GameObject> plants = new Dictionary<Cell, GameObject>();
     private readonly Dictionary<Cell, GameObject> fishes = new Dictionary<Cell, GameObject>();
     private readonly Dictionary<Cell, GameObject> chests = new Dictionary<Cell, GameObject>();
@@ -45,13 +47,25 @@ public sealed class WorldContentGenerator : MonoBehaviour
     private int seed;
 
     public bool IsInitialized { get; private set; }
+    public ResourceCollectible StarterChest { get; private set; }
+
+    public IEnumerable<ResourceCollectible> Resources()
+    {
+        foreach (var item in plants.Values)
+            yield return item.GetComponent<ResourceCollectible>();
+        foreach (var item in fishes.Values)
+            yield return item.GetComponent<ResourceCollectible>();
+        foreach (var item in chests.Values)
+            yield return item.GetComponent<ResourceCollectible>();
+    }
+
     public int PlantCount => plants.Count;
     public int FishCount => fishes.Count;
     public int ChestCount => chests.Count;
 
     public void Initialize()
     {
-        if (world == null || definition == null || definition.PlantPrefabs.Length == 0 || definition.FishDefinitions.Length == 0 || definition.ChestPrefab == null)
+        if (world == null || definition == null || definition.PlantPrefabs.Length == 0 || definition.FishDefinitions.Length < 10 || definition.ReefPrefabs.Length == 0 || player == null || definition.ChestPrefab == null)
         {
             Debug.LogError("Error: В WorldContentGenerator не назначены world, definition или префабы");
             return;
@@ -70,6 +84,8 @@ public sealed class WorldContentGenerator : MonoBehaviour
 
     private void OnWorldRecentered(Vector3 localShift)
     {
+        foreach (var reef in reefs.Values)
+            reef.transform.position += localShift;
         foreach (GameObject plant in plants.Values)
             plant.transform.position += localShift;
         foreach (GameObject fish in fishes.Values)
@@ -81,9 +97,55 @@ public sealed class WorldContentGenerator : MonoBehaviour
 
     private void Rebuild()
     {
+        RebuildReefs();
         RebuildPlants();
         RebuildFishes();
         RebuildChests();
+    }
+
+    private void RebuildReefs()
+    {
+        desiredCells.Clear();
+        const float spacing = 52f;
+        GetCellBounds(spacing, out int minX, out int maxX, out int minZ, out int maxZ);
+        for (int z = minZ; z <= maxZ; z++)
+        for (int x = minX; x <= maxX; x++)
+        {
+            if (Value(x, z, 63) > 0.62f)
+                continue;
+            float ax = spacing * (x + Value(x, z, 64));
+            float az = spacing * (z + Value(x, z, 65));
+            if (Mathf.Abs(ax) < 27f && az > -12f && az < 48f)
+                continue;
+            PlaceReef(new Cell(x,z), ax, az, Hash(x,z,66) % definition.ReefPrefabs.Length,
+                Mathf.Lerp(0.7f, 1.65f, Value(x,z,67)));
+        }
+        for (int i = 0; i < 6; i++)
+        {
+            float side = i % 2 == 0 ? -1f : 1f;
+            PlaceReef(new Cell(int.MinValue+i,int.MinValue), side * (11f + i * 2f),
+                14f + i * 5.7f, i % definition.ReefPrefabs.Length, i == 1 ? 1.1f : 1.38f);
+        }
+        RemoveMissing(reefs);
+    }
+
+    private void PlaceReef(Cell cell, float ax, float az, int index, float scale)
+    {
+        Vector3 p = ToLocal(ax, az);
+        if (Outside(p))
+            return;
+        desiredCells.Add(cell);
+        if (reefs.ContainsKey(cell))
+            return;
+        p.y = world.SampleSurfaceHeight(p);
+        var reef = Instantiate(definition.ReefPrefabs[index], p, Quaternion.Euler(0, Value(cell.X,cell.Z,68)*360f, 0), transform);
+        reef.transform.localScale = Vector3.one * scale;
+        reefs.Add(cell, reef);
+    }
+
+    private bool Outside(Vector3 p)
+    {
+        return Mathf.Abs(p.x) > world.ContentRadius || Mathf.Abs(p.z) > world.ContentRadius;
     }
 
     private void RebuildPlants()
@@ -100,13 +162,14 @@ public sealed class WorldContentGenerator : MonoBehaviour
                 if (!isStarterCell && Value(x, z, 1) >= definition.PlantChance)
                     continue;
 
-                desiredCells.Add(cell);
-                if (plants.ContainsKey(cell))
-                    continue;
-
                 float absoluteX = (x + Value(x, z, 2)) * cellSize;
                 float absoluteZ = (z + Value(x, z, 3)) * cellSize;
                 Vector3 local = ToLocal(absoluteX, absoluteZ);
+                if (Outside(local))
+                    continue;
+                desiredCells.Add(cell);
+                if (plants.ContainsKey(cell))
+                    continue;
                 local.y = world.SampleSurfaceHeight(local) + 0.02f;
                 int prefabIndex = Hash(x, z, 4) % definition.PlantPrefabs.Length;
                 GameObject instance = Instantiate(definition.PlantPrefabs[prefabIndex], transform);
@@ -137,16 +200,19 @@ public sealed class WorldContentGenerator : MonoBehaviour
                 if (!isStarterCell && Value(x, z, 11) >= definition.FishChance)
                     continue;
 
-                desiredCells.Add(cell);
-                if (fishes.ContainsKey(cell))
-                    continue;
-
                 float absoluteX = (x + Value(x, z, 12)) * cellSize;
                 float absoluteZ = (z + Value(x, z, 13)) * cellSize;
                 Vector3 local = ToLocal(absoluteX, absoluteZ);
+                if (Outside(local))
+                    continue;
+                desiredCells.Add(cell);
+                if (fishes.ContainsKey(cell))
+                    continue;
                 float seabed = world.SampleSurfaceHeight(local);
                 int speciesRoll = Hash(x, z, 15) % 100;
-                int prefabIndex = speciesRoll < 68 ? Hash(x, z, 16) % 8 : speciesRoll < 85 ? 8 : 9;
+                int reefCount = definition.FishDefinitions.Length - 2;
+                int reefIndex = Hash(x, z, 16) % reefCount;
+                int prefabIndex = speciesRoll < 68 ? (reefIndex < 8 ? reefIndex : reefIndex + 2) : speciesRoll < 85 ? 8 : 9;
                 FishDefinition fishDefinition = definition.FishDefinitions[prefabIndex];
                 local.y = Mathf.Min(seabed + Mathf.Lerp(fishDefinition.MinimumHeightAboveSeabed, fishDefinition.MaximumHeightAboveSeabed, Value(x, z, 14)), -12f);
                 GameObject instance = Instantiate(fishDefinition.Prefab, transform);
@@ -156,7 +222,7 @@ public sealed class WorldContentGenerator : MonoBehaviour
                 instance.transform.localScale = Vector3.one * scale;
                 float speed = fishDefinition.MoveSpeed * Mathf.Lerp(0.85f, 1.15f, Value(x, z, 18));
                 FishController controller = instance.GetComponent<FishController>();
-                controller.Initialize(speed, fishDefinition.SwimRadius, Value(x, z, 19) * Mathf.PI * 2f);
+                controller.Initialize(fishDefinition, world, player, speed, fishDefinition.SwimRadius, Value(x, z, 19) * Mathf.PI * 2f);
                 ConfigureResource(instance, "Fish:" + x + ":" + z, ResourceType.Fish, fishDefinition.BiomassValue);
                 fishes.Add(cell, instance);
             }
@@ -170,8 +236,8 @@ public sealed class WorldContentGenerator : MonoBehaviour
         for (int i = 0; i < 12; i++)
         {
             Cell cell = new Cell(int.MinValue + i, int.MinValue);
-            float absoluteX = (i % 4 - 1.5f) * 7f;
-            float absoluteZ = 18f + (i / 4) * 14f + (i % 2) * 3f;
+            float absoluteX = (i % 4 - 1.5f) * 5.5f + Value(i, 0, 76) * 2f;
+            float absoluteZ = 11f + (i / 4) * 9f + Value(i, 0, 77) * 4f;
             Vector3 local = ToLocal(absoluteX, absoluteZ);
             if (Mathf.Abs(local.x) > 480f || Mathf.Abs(local.z) > 480f)
                 continue;
@@ -196,17 +262,17 @@ public sealed class WorldContentGenerator : MonoBehaviour
         for (int i = 0; i < 7; i++)
         {
             Cell cell = new Cell(int.MinValue + 100 + i, int.MinValue);
-            float absoluteX = (i - 2) * 7f;
-            float absoluteZ = 28f + (i % 2) * 9f;
+            float absoluteX = (i - 2) * 3.8f;
+            float absoluteZ = 15f + (i % 2) * 6f;
             if (i == 5)
             {
-                absoluteX = 25f;
-                absoluteZ = 70f;
+                absoluteX = 22f;
+                absoluteZ = 39f;
             }
             else if (i == 6)
             {
-                absoluteX = -25f;
-                absoluteZ = 55f;
+                absoluteX = -15f;
+                absoluteZ = 32f;
             }
 
             Vector3 local = ToLocal(absoluteX, absoluteZ);
@@ -220,14 +286,14 @@ public sealed class WorldContentGenerator : MonoBehaviour
             int prefabIndex = i < 5 ? i : i + 3;
             FishDefinition fishDefinition = definition.FishDefinitions[prefabIndex];
             float seabed = world.SampleSurfaceHeight(local);
-            local.y = Mathf.Min(seabed + (i < 5 ? 10f : 14f), -12f);
+            local.y = Mathf.Min(seabed + (i < 5 ? 6.5f : 10f), -12f);
             GameObject instance = Instantiate(fishDefinition.Prefab, transform);
             instance.name = "StarterFish_" + i;
             instance.transform.position = local;
             instance.transform.localScale = Vector3.one * fishDefinition.Scale * (i < 5 ? 1.25f : 1f);
             float speed = fishDefinition.MoveSpeed * Mathf.Lerp(0.9f, 1.1f, Value(cell.X, cell.Z, 53));
             float radius = i < 5 ? 4f : fishDefinition.SwimRadius;
-            instance.GetComponent<FishController>().Initialize(speed, radius, Value(cell.X, cell.Z, 54) * Mathf.PI * 2f);
+            instance.GetComponent<FishController>().Initialize(fishDefinition, world, player, speed, radius, Value(cell.X, cell.Z, 54) * Mathf.PI * 2f);
             ConfigureResource(instance, "Fish:starter:" + i, ResourceType.Fish, fishDefinition.BiomassValue);
             fishes.Add(cell, instance);
         }
@@ -246,13 +312,14 @@ public sealed class WorldContentGenerator : MonoBehaviour
                 if (Value(x, z, 21) >= definition.ChestChance)
                     continue;
 
-                desiredCells.Add(cell);
-                if (chests.ContainsKey(cell))
-                    continue;
-
                 float absoluteX = (x + Value(x, z, 22)) * cellSize;
                 float absoluteZ = (z + Value(x, z, 23)) * cellSize;
                 Vector3 local = ToLocal(absoluteX, absoluteZ);
+                if (Outside(local))
+                    continue;
+                desiredCells.Add(cell);
+                if (chests.ContainsKey(cell))
+                    continue;
                 local.y = world.SampleSurfaceHeight(local) + 0.04f;
                 GameObject instance = Instantiate(definition.ChestPrefab, transform);
                 instance.name = "Chest_" + x + "_" + z;
@@ -263,14 +330,15 @@ public sealed class WorldContentGenerator : MonoBehaviour
                 chests.Add(cell, instance);
             }
         }
-        AddStarterChest();
+        AddStarterChest(0, 4.5f, 5f);
+        AddStarterChest(1, 10.5f, 33f);
         RemoveMissing(chests);
     }
 
-    private void AddStarterChest()
+    private void AddStarterChest(int index, float x, float z)
     {
-        Cell cell = new Cell(int.MinValue + 200, int.MinValue);
-        Vector3 local = ToLocal(4.5f, 4f);
+        Cell cell = new Cell(int.MinValue + 200 + index, int.MinValue);
+        Vector3 local = ToLocal(x, z);
         if (Mathf.Abs(local.x) > 480f || Mathf.Abs(local.z) > 480f)
             return;
 
@@ -280,11 +348,13 @@ public sealed class WorldContentGenerator : MonoBehaviour
 
         local.y = world.SampleSurfaceHeight(local) + 0.04f;
         GameObject instance = Instantiate(definition.ChestPrefab, transform);
-        instance.name = "StarterChest_0";
+        instance.name = "StarterChest_" + index;
         instance.transform.position = local;
         instance.transform.rotation = Quaternion.Euler(0f, 25f, 0f);
         instance.transform.localScale = Vector3.one;
-        ConfigureResource(instance, "Chest:starter:0", ResourceType.Chest, 25);
+        ConfigureResource(instance, "Chest:starter:" + index, ResourceType.Chest, 25);
+        if (index == 0)
+            StarterChest = instance.GetComponent<ResourceCollectible>();
         chests.Add(cell, instance);
     }
 

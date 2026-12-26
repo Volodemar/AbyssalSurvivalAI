@@ -5,130 +5,161 @@ using UnityEngine.UI;
 public sealed class SwimmerHUD : MonoBehaviour
 {
     [SerializeField] private PlayerController player;
-    [SerializeField] private TMP_Text oxygenText;
-    [SerializeField] private TMP_Text modeText;
-    [SerializeField] private GameObject helmHint;
-    [SerializeField] private TMP_Text survivalText;
-    [SerializeField] private Button cookButton;
-    [SerializeField] private Button eatButton;
-    [SerializeField] private GameObject verticalControls;
+    [SerializeField] private BathyscapheController hull;
+    [SerializeField] private CockpitController cockpit;
+    [SerializeField] private InteractionController interaction;
     [SerializeField] private ModuleController modules;
-    [SerializeField] private Button scanButton;
-    [SerializeField] private Button sonarButton;
-    [SerializeField] private TMP_Text scanText;
-    [SerializeField] private TMP_Text sonarText;
+    [SerializeField] private TMP_Text depth;
+    [SerializeField] private TMP_Text telemetry;
+    [SerializeField] private TMP_Text cargo;
+    [SerializeField] private TMP_Text oxygenText;
+    [SerializeField] private Image oxygen;
+    [SerializeField] private Image hunger;
+    [SerializeField] private TMP_Text hungerText;
+    [SerializeField] private TMP_Text modeText;
+    [SerializeField] private TMP_Text hint;
+    [SerializeField] private GameObject helmHint;
+    [SerializeField] private GameObject reticle;
+    [SerializeField] private RectTransform marker;
+    [SerializeField] private RectTransform pointer;
+    [SerializeField] private TMP_Text bearing;
+    [SerializeField] private TMP_Text message;
+    [SerializeField] private Color safe;
+    [SerializeField] private Color danger;
+    [SerializeField] private Color gold;
 
-    public void Cook()
+    private float nextReading;
+
+    private void LateUpdate()
     {
-        if (player.IsSwimming)
+        if (!player.IsInitialized || !modules.IsInitialized)
             return;
-        if (player.Survival.TryCookFood())
-            player.SaveState();
+        var life = player.Survival;
+        bool swimming = player.IsSwimming;
+        bool critical = swimming && life.Oxygen <= 22f;
+        bool hovering = interaction.CurrentTarget || interaction.CurrentModule;
+        helmHint.SetActive(!swimming);
+        reticle.SetActive(swimming);
+        oxygen.fillAmount = life.Oxygen / life.MaximumOxygen;
+        oxygen.color = oxygenText.color = critical ? danger : safe;
+        hunger.fillAmount = life.Hunger / life.MaximumHunger;
+        hunger.color = life.Hunger < 15f ? danger : gold;
+
+        if (Time.time >= nextReading)
+        {
+            nextReading = Time.time + 0.125f;
+            depth.SetText("{0} м", Mathf.Round(-player.ActiveCamera.transform.position.y));
+            oxygenText.SetText("O2   {0}%", Mathf.Ceil(life.Oxygen));
+            hungerText.SetText("СЫТОСТЬ   {0}%", Mathf.Ceil(life.Hunger));
+            cargo.SetText("<color=#FFBF67>{0}</color> монет     <color=#75F5D9>{1}</color> биомассы     {2} еды", life.Coins, life.Biomass, life.Food);
+            if (swimming)
+                telemetry.SetText("До корпуса   {0} м", Mathf.Ceil(player.DistanceToBathyscaphe));
+            else
+                telemetry.SetText("{0:1} м/с     Курс {1}°", hull.Velocity.magnitude, Mathf.Round(hull.Yaw) % 360f);
+        }
+
+        modeText.text = !swimming ? "[TAB]   Выйти в воду" :
+            player.CanReturn ? "[TAB]   В кабину" : life.Boosting ? "Ускорение   /   O2 ×2" :
+            life.Hunger <= 0f ? "Голод   /   Нет ускорения" : "[SHIFT]   Ускориться";
+
+        string tip = swimming ? "WASD   Плыть      Пробел / Ctrl   Глубина" : "ЛКМ   Приборы      ПКМ   Взгляд вперёд";
+        if (swimming && player.Content.StarterChest && !player.Content.StarterChest.IsCollected &&
+            Vector3.Distance(player.Content.StarterChest.transform.position, player.Swimmer.transform.position) < 16f)
+            tip = "[W]   К сундуку      [E]   Открыть вблизи";
+        if (!swimming && !string.IsNullOrEmpty(cockpit.Hint))
+            tip = cockpit.Hint;
+        hint.text = tip;
+        hint.gameObject.SetActive(!swimming || !hovering);
+
+        string notice = player.Feedback.Message;
+        bool alarm = notice.Length > 0 && player.Feedback.IsWarning;
+        if (notice.Length == 0)
+        {
+            alarm = critical || player.SharkNearby;
+            if (critical)
+                notice = "Мало кислорода   /   К батискафу";
+            else if (player.SharkNearby)
+                notice = "Акула рядом   /   Уходите к корпусу";
+            else if (!swimming && modules.ScanActive)
+                notice = modules.ScanStatus;
+            else if (!swimming && modules.SonarActive)
+                notice = modules.SonarStatus;
+        }
+        message.transform.parent.gameObject.SetActive(notice.Length > 0);
+        message.text = notice;
+        message.color = alarm ? danger : safe;
+        Guide(swimming, hovering, critical || player.SharkNearby);
     }
 
-    public void Eat()
+    private void Guide(bool swimming, bool hovering, bool urgent)
     {
-        if (player.IsSwimming)
+        if (hovering || !swimming && !modules.ScanActive)
+        {
+            marker.gameObject.SetActive(false);
             return;
-        if (player.Survival.TryEatFood())
-            player.SaveState();
-    }
+        }
+        Camera view = player.ActiveCamera;
+        Vector3 eye = view.transform.position;
+        Vector3 point = player.Hull.position;
+        string title = "БАТИСКАФ";
+        Color color = safe;
+        var target = modules.ScanActive ? modules.ScanTarget : player.Content.StarterChest;
+        if (!urgent && target && !target.IsCollected && (target.transform.position - eye).sqrMagnitude < (modules.ScanActive ? 12100f : 625f))
+        {
+            point = target.transform.position + Vector3.up * 0.54f;
+            title = "СУНДУК";
+            color = gold;
+        }
+        else if (!urgent && swimming && player.DistanceToBathyscaphe < 12f)
+        {
+            var slot = modules.NearestSlot(eye);
+            if (slot != null)
+            {
+                point = slot.AimPoint(eye);
+                title = slot.Definition.DisplayName;
+                color = gold;
+            }
+            else if (player.CanReturn)
+            {
+                marker.gameObject.SetActive(false);
+                return;
+            }
+        }
+        else if (!swimming || player.CanReturn)
+        {
+            marker.gameObject.SetActive(false);
+            return;
+        }
 
-    public void Scan()
-    {
-        if (!player.IsSwimming)
-            modules.TriggerScan();
-    }
-
-    public void Sonar()
-    {
-        if (!player.IsSwimming)
-            modules.TriggerSonar();
+        marker.gameObject.SetActive(true);
+        var bounds = ((RectTransform)marker.parent).rect;
+        Vector3 projected = view.WorldToViewportPoint(point);
+        Vector2 offset = Vector2.Scale((Vector2)projected - Vector2.one * 0.5f, bounds.size);
+        if (projected.z < 0f)
+        {
+            offset = -offset;
+            if (offset.sqrMagnitude < 0.1f)
+                offset = Vector2.right;
+            offset = offset.normalized * bounds.width;
+        }
+        Vector2 limit = bounds.size * 0.5f - new Vector2(192, 222);
+        float ratio = Mathf.Max(Mathf.Abs(offset.x) / limit.x, Mathf.Abs(offset.y) / limit.y);
+        bool edge = ratio > 1f;
+        if (edge)
+            offset /= ratio;
+        else
+            offset.y = Mathf.Clamp(offset.y + 115f, -limit.y, limit.y);
+        if (message.transform.parent.gameObject.activeSelf && Mathf.Abs(offset.x) < 550f)
+            offset.y = Mathf.Min(offset.y, bounds.height * 0.5f - 332f);
+        marker.anchoredPosition = offset;
+        pointer.localRotation = Quaternion.Euler(0, 0, edge ? Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg - 90f : 180f);
+        bearing.color = color;
+        float distance = point == player.Hull.position ? player.DistanceToBathyscaphe : Vector3.Distance(eye, point);
+        bearing.text = title + "   " + Mathf.CeilToInt(distance) + " м";
     }
 
     private void OnEnable()
     {
-        if (cookButton != null)
-            cookButton.onClick.AddListener(Cook);
-        if (eatButton != null)
-            eatButton.onClick.AddListener(Eat);
-        if (scanButton != null)
-            scanButton.onClick.AddListener(Scan);
-        if (sonarButton != null)
-            sonarButton.onClick.AddListener(Sonar);
-    }
-
-    private void Update()
-    {
-        if (player == null || !player.IsInitialized)
-            return;
-
-        bool swimming = player.IsSwimming;
-        if (survivalText != null)
-        {
-            survivalText.gameObject.SetActive(true);
-            survivalText.text = "МОНЕТЫ " + player.Survival.Coins + "   БИОМАССА " + player.Survival.Biomass + "   ЕДА " + player.Survival.Food + "   СЫТОСТЬ " + Mathf.CeilToInt(player.Survival.Hunger);
-        }
-        if (cookButton != null)
-        {
-            cookButton.gameObject.SetActive(!swimming);
-            cookButton.interactable = !swimming && player.Survival.Biomass >= 3;
-        }
-        if (eatButton != null)
-        {
-            eatButton.gameObject.SetActive(!swimming);
-            eatButton.interactable = !swimming && player.Survival.Food > 0 && player.Survival.Hunger < player.Survival.MaximumHunger;
-        }
-        if (scanButton != null)
-        {
-            scanButton.gameObject.SetActive(!swimming && modules != null && modules.HasScannerModule);
-            scanButton.interactable = !swimming && modules != null && modules.HasScannerModule;
-        }
-        if (scanText != null)
-        {
-            scanText.gameObject.SetActive(!swimming && modules != null && modules.ScanActive);
-            scanText.text = modules != null ? modules.ScanStatus : "";
-        }
-        if (sonarButton != null)
-        {
-            sonarButton.gameObject.SetActive(!swimming && modules != null && modules.HasSonarModule);
-            sonarButton.interactable = !swimming && modules != null && modules.SonarReady;
-        }
-        if (sonarText != null)
-        {
-            sonarText.gameObject.SetActive(!swimming && modules != null && modules.SonarActive);
-            sonarText.text = modules != null ? modules.SonarStatus : "";
-        }
-        if (verticalControls != null)
-            verticalControls.SetActive(!swimming && modules != null && modules.HasVerticalModule);
-        if (helmHint != null)
-            helmHint.SetActive(!swimming);
-        if (oxygenText != null)
-        {
-            oxygenText.gameObject.SetActive(swimming);
-            oxygenText.text = "O2 " + Mathf.CeilToInt(player.Survival.Oxygen) + " / " + Mathf.CeilToInt(player.Survival.MaximumOxygen);
-        }
-        if (modeText != null)
-        {
-            modeText.gameObject.SetActive(true);
-            if (!swimming)
-                modeText.text = "TAB — ВЫЙТИ ИЗ БАТИСКАФА";
-            else if (player.CanReturn)
-                modeText.text = "TAB — ВЕРНУТЬСЯ В БАТИСКАФ";
-            else
-                modeText.text = "БАТИСКАФ: " + Mathf.CeilToInt(player.DistanceToBathyscaphe) + " м";
-        }
-    }
-
-    private void OnDisable()
-    {
-        if (cookButton != null)
-            cookButton.onClick.RemoveListener(Cook);
-        if (eatButton != null)
-            eatButton.onClick.RemoveListener(Eat);
-        if (scanButton != null)
-            scanButton.onClick.RemoveListener(Scan);
-        if (sonarButton != null)
-            sonarButton.onClick.RemoveListener(Sonar);
+        nextReading = 0f;
     }
 }

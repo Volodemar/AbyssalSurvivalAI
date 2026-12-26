@@ -2,9 +2,7 @@ using UnityEngine;
 
 public enum CockpitControlType
 {
-    LeftMotor,
-    RightMotor,
-    Stop
+    LeftMotor, RightMotor, Stop, Cook, Eat, Ascend, Descend, Scan, Sonar
 }
 
 [RequireComponent(typeof(Collider))]
@@ -12,59 +10,72 @@ public sealed class CockpitControl : MonoBehaviour
 {
     [SerializeField] private CockpitControlType controlType;
     [SerializeField] private Renderer targetRenderer;
+    [SerializeField] private Transform keycap;
 
     private Quaternion initialRotation;
     private Vector3 initialPosition;
-    private Color baseColor = Color.white;
-    private MaterialPropertyBlock propertyBlock;
-    private float stopPressedUntil;
+    private MaterialPropertyBlock block;
+    private float pressedUntil;
+    private int lastTint = -1;
+    private bool initialized;
 
     public CockpitControlType ControlType => controlType;
+    public Collider HitArea { get; private set; }
 
     private void Awake()
     {
-        initialRotation = transform.localRotation;
-        initialPosition = transform.localPosition;
-        if (targetRenderer == null)
-            targetRenderer = GetComponentInChildren<Renderer>();
-        propertyBlock = new MaterialPropertyBlock();
-        if (targetRenderer != null && targetRenderer.sharedMaterial != null && targetRenderer.sharedMaterial.HasProperty("_BaseColor"))
-            baseColor = targetRenderer.sharedMaterial.GetColor("_BaseColor");
+        Initialize();
     }
 
-    public void SetHovered(bool hovered)
+    private void Initialize()
     {
-        if (targetRenderer == null)
+        if (initialized)
             return;
+        block = new MaterialPropertyBlock();
+        HitArea = GetComponent<Collider>();
+        initialRotation = transform.localRotation;
+        initialPosition = keycap ? keycap.localPosition : transform.localPosition;
+        initialized = true;
+    }
 
-        targetRenderer.GetPropertyBlock(propertyBlock);
-        propertyBlock.SetColor("_BaseColor", hovered ? baseColor * 1.35f : baseColor);
-        targetRenderer.SetPropertyBlock(propertyBlock);
+    public void Indicate(bool hover, bool ready)
+    {
+        int tint = hover ? 2 : ready ? 1 : 0;
+        if (tint == lastTint)
+            return;
+        lastTint = tint;
+        targetRenderer.GetPropertyBlock(block);
+        if (keycap)
+            block.SetColor("_BaseColor", hover ? new Color(1f, 0.71f, 0.31f) :
+                ready ? new Color(0.35f, 1f, 0.88f) : new Color(0.41f, 0.55f, 0.58f));
+        else
+            block.SetColor("_EmissionColor", hover ? new Color(0.16f, 0.29f, 0.28f) : Color.black);
+        targetRenderer.SetPropertyBlock(block);
     }
 
     public void SetLevel(int level)
     {
-        if (controlType == CockpitControlType.Stop)
-            return;
-
-        transform.localRotation = initialRotation * Quaternion.Euler(level * 22f, 0f, 0f);
+        Initialize();
+        transform.localRotation = initialRotation * Quaternion.Euler(-level * 22f, 0f, 0f);
     }
 
-    public void PressStop()
+    public void Press()
     {
-        if (controlType != CockpitControlType.Stop)
-            return;
-
-        stopPressedUntil = Time.time + 0.2f;
-        transform.localPosition = initialPosition + Vector3.down * 0.05f;
+        pressedUntil = Time.time + 0.16f;
+        if (keycap)
+            keycap.localPosition = initialPosition + Vector3.forward * 0.03f;
+        else if (controlType == CockpitControlType.Stop)
+            transform.localPosition = initialPosition + Vector3.down * 0.042f;
     }
 
     private void Update()
     {
-        if (controlType == CockpitControlType.Stop && stopPressedUntil > 0f && Time.time >= stopPressedUntil)
-        {
-            stopPressedUntil = 0f;
+        if (pressedUntil <= 0f || Time.time < pressedUntil)
+            return;
+        pressedUntil = 0f;
+        if (keycap)
+            keycap.localPosition = initialPosition;
+        else if (controlType == CockpitControlType.Stop)
             transform.localPosition = initialPosition;
-        }
     }
 }

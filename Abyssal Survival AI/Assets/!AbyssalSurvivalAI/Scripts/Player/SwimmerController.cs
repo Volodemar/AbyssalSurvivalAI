@@ -10,6 +10,8 @@ public sealed class SwimmerController : MonoBehaviour
     [SerializeField] private float lookSensitivity = 0.08f;
     [SerializeField] private float surfaceY = -2f;
 
+    [SerializeField] private float boostMultiplier = 1.6f;
+    private SurvivalController survival;
     private CharacterController character;
     private Vector3 velocity;
     private float pitch;
@@ -17,9 +19,11 @@ public sealed class SwimmerController : MonoBehaviour
     public bool IsInitialized { get; private set; }
     public float Yaw => transform.eulerAngles.y;
     public float Pitch => pitch;
+    public Camera View => playerCamera;
 
-    public void Initialize()
+    public void Initialize(SurvivalController owner)
     {
+        survival = owner;
         character = GetComponent<CharacterController>();
         character.height = 1.7f;
         character.radius = 0.35f;
@@ -63,7 +67,10 @@ public sealed class SwimmerController : MonoBehaviour
         if (direction.sqrMagnitude > 1f)
             direction.Normalize();
 
-        velocity = Vector3.MoveTowards(velocity, direction * movementSpeed, acceleration * Time.deltaTime);
+        survival.Boosting = direction.sqrMagnitude > 0.01f && survival.Hunger > 0f &&
+            (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
+        float speed = movementSpeed * (survival.Boosting ? boostMultiplier : 1f);
+        velocity = Vector3.MoveTowards(velocity, direction * speed, acceleration * Time.deltaTime);
         character.Move(velocity * Time.deltaTime);
         if (transform.position.y > surfaceY)
         {
@@ -76,6 +83,8 @@ public sealed class SwimmerController : MonoBehaviour
 
     private void OnDisable()
     {
+        if (survival != null)
+            survival.Boosting = false;
         velocity = Vector3.zero;
     }
 }

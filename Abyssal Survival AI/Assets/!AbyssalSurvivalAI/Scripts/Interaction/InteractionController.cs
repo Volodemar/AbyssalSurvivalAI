@@ -25,6 +25,8 @@ public sealed class InteractionController : MonoBehaviour
             return false;
 
         player.SaveState();
+        player.Feedback.Reward(target.ResourceType == ResourceType.Chest
+            ? "Монеты   +" + target.Amount : "Биомасса   +" + target.Amount);
         SetTarget(null, null);
         return true;
     }
@@ -79,12 +81,12 @@ public sealed class InteractionController : MonoBehaviour
         interactionText.gameObject.SetActive(CurrentTarget != null || CurrentModule != null);
         if (CurrentTarget != null)
         {
-            string label = CurrentTarget.ResourceType == ResourceType.Chest ? "СУНДУК" : CurrentTarget.ResourceType == ResourceType.Fish ? "РЫБА" : "РАСТЕНИЕ";
-            string resource = CurrentTarget.ResourceType == ResourceType.Chest ? " МОНЕТ" : " БИОМАССА";
-            interactionText.text = "E — " + label + " +" + CurrentTarget.Amount + resource;
+            string label = CurrentTarget.ResourceType == ResourceType.Chest ? "Открыть сундук" : CurrentTarget.ResourceType == ResourceType.Fish ? "Поймать рыбу" : "Собрать растение";
+            string resource = CurrentTarget.ResourceType == ResourceType.Chest ? " монет" : " биомассы";
+            interactionText.text = "[E]  " + label + " +" + CurrentTarget.Amount + resource;
         }
         else if (CurrentModule != null)
-            interactionText.text = "E — " + CurrentModule.Definition.DisplayName;
+            interactionText.text = "[E]  " + CurrentModule.Definition.DisplayName;
     }
 
     private void OnDisable()

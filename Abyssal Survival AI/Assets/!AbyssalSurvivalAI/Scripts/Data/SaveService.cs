@@ -12,9 +12,9 @@ public sealed class SaveService
 
     public bool HasSave => PlayerPrefs.HasKey(SaveKey);
 
-    public void NewGame()
+    public void NewGame(int seed)
     {
-        gameData.NewGame(Random.Range(0, int.MaxValue));
+        gameData.NewGame(seed);
         Save();
     }
 

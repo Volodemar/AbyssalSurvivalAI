@@ -6,6 +6,19 @@ public sealed class UIWindowMainMenu : UIWindow
     [SerializeField] private Button playButton;
     [SerializeField] private Button continueButton;
 
+    [SerializeField] private TMPro.TMP_Text playLabel;
+    private bool confirming;
+    private float confirmUntil;
+
+    private void Update()
+    {
+        if (confirming && Time.unscaledTime >= confirmUntil)
+        {
+            confirming = false;
+            playLabel.text = "Новая игра";
+        }
+    }
+
     private void OnEnable()
     {
         playButton.onClick.AddListener(OnPlay);
@@ -26,6 +39,13 @@ public sealed class UIWindowMainMenu : UIWindow
 
     private void OnPlay()
     {
+        if (continueButton.interactable && !confirming)
+        {
+            confirming = true;
+            confirmUntil = Time.unscaledTime + 4f;
+            playLabel.text = "Заменить сохранение?";
+            return;
+        }
         if (GameManager.Instance != null)
             GameManager.Instance.StartNewGame();
     }

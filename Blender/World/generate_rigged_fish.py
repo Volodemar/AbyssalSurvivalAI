@@ -8,93 +8,10 @@ output = os.path.join(repo, "Abyssal Survival AI", "Assets", "!AbyssalSurvivalAI
 os.makedirs(output, exist_ok=True)
 
 
-def material(name, color, roughness=0.5, metallic=0.0):
-    result = bpy.data.materials.new(name)
-    result.use_nodes = True
-    nodes = result.node_tree.nodes
-    nodes.clear()
-    output_node = nodes.new("ShaderNodeOutputMaterial")
-    bsdf = nodes.new("ShaderNodeBsdfPrincipled")
-    result.node_tree.links.new(bsdf.outputs["BSDF"], output_node.inputs["Surface"])
-    bsdf.inputs["Base Color"].default_value = (*color, 1.0)
-    bsdf.inputs["Roughness"].default_value = roughness
-    bsdf.inputs["Metallic"].default_value = metallic
-    return result
-
-
-def clear():
-    bpy.ops.object.select_all(action="SELECT")
-    bpy.ops.object.delete(use_global=False)
-    for item in list(bpy.data.materials):
-        bpy.data.materials.remove(item)
-    for item in list(bpy.data.actions):
-        bpy.data.actions.remove(item)
-
-
-def assign(obj, mat):
-    obj.data.materials.append(mat)
-    return obj
-
-
-def smooth(obj):
-    for polygon in obj.data.polygons:
-        polygon.use_smooth = True
-    return obj
-
-
-def bone_group(obj, bone):
-    group = obj.vertex_groups.new(name=bone)
-    group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
-    return obj
-
-
-def sphere(name, location, scale, mat, bone="Root", segments=20, rings=12):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, radius=1.0, location=location)
-    obj = bpy.context.object
-    obj.name = name
-    obj.scale = scale
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    assign(obj, mat)
-    smooth(obj)
-    bone_group(obj, bone)
-    return obj
-
-
-def cylinder(name, start, end, radius, mat, bone="Root", vertices=10):
-    from mathutils import Vector
-    start_vector = Vector(start)
-    end_vector = Vector(end)
-    direction = end_vector - start_vector
-    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=direction.length, location=(start_vector + end_vector) * 0.5)
-    obj = bpy.context.object
-    obj.name = name
-    obj.rotation_euler = direction.to_track_quat("Z", "Y").to_euler()
-    assign(obj, mat)
-    smooth(obj)
-    bone_group(obj, bone)
-    return obj
-
-
-def mesh_object(name, vertices, faces, mat, bone):
-    mesh = bpy.data.meshes.new(name + "Mesh")
-    mesh.from_pydata(vertices, [], faces)
-    mesh.update()
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    assign(obj, mat)
-    bone_group(obj, bone)
-    return obj
-
-
-def join(name, objects):
-    bpy.ops.object.select_all(action="DESELECT")
-    for obj in objects:
-        obj.select_set(True)
-    bpy.context.view_layer.objects.active = objects[0]
-    bpy.ops.object.join()
-    result = bpy.context.object
-    result.name = name
-    return result
+import sys
+sys.path.insert(0, root)
+from geometry import Geometry, blend, reset
+from math import sin, cos, tau, pi
 
 
 def armature(name, length):
@@ -123,21 +40,10 @@ def armature(name, length):
     return obj
 
 
-def tail_fin(name, joint_y, size, mat):
-    vertices = [(0.0, joint_y, 0.0), (-size * 0.65, joint_y + size, size * 0.65), (0.0, joint_y + size * 0.75, 0.0), (-size * 0.65, joint_y + size, -size * 0.65), (size * 0.65, joint_y + size, size * 0.65), (size * 0.65, joint_y + size, -size * 0.65)]
-    faces = [(0, 1, 2), (0, 2, 3), (0, 4, 5), (0, 5, 2), (0, 2, 4), (0, 3, 2)]
-    return mesh_object(name, vertices, faces, mat, "Tail")
-
-
-def side_fin(name, sign, sx, sy, sz, mat, bone):
-    vertices = [(sign * sx * 0.7, 0.0, 0.0), (sign * sx * 1.8, sy * 0.15, -sz * 0.15), (sign * sx * 0.7, sy * 0.48, 0.0)]
-    return mesh_object(name, vertices, [(0, 1, 2), (2, 1, 0)], mat, bone)
-
-
 def animate(obj):
     if obj.animation_data is None:
         obj.animation_data_create()
-    for action_name, amplitude, frames in (("Idle", 0.09, (1, 20, 40, 60)), ("Walk", 0.34, (1, 15, 30, 45, 60))):
+    for action_name, amplitude, frames in (("Idle", 0.09, (1, 16, 31, 46, 61)), ("Walk", 0.34, (1, 11, 21, 31, 41, 51, 61))):
         action = bpy.data.actions.new(action_name)
         action.use_fake_user = True
         obj.animation_data.action = action
@@ -150,11 +56,11 @@ def animate(obj):
             for bone_name, direction in (("FinL", 1.0), ("FinR", -1.0)):
                 fin = obj.pose.bones[bone_name]
                 fin.rotation_mode = "XYZ"
-                fin.rotation_euler.x = sign * amplitude * direction
+                fin.rotation_euler.x = sign * amplitude * (1.3 if obj.name.startswith('Ray') else .51)
                 fin.keyframe_insert("rotation_euler", frame=frame)
     obj.animation_data.action = bpy.data.actions["Walk"]
     bpy.context.scene.frame_start = 1
-    bpy.context.scene.frame_end = 60
+    bpy.context.scene.frame_end = 61
     bpy.context.scene.frame_set(1)
 
 
@@ -163,91 +69,126 @@ def export(name, obj, mesh, length):
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     mesh.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=os.path.join(output, name + ".fbx"), use_selection=True, object_types={"ARMATURE", "MESH"}, global_scale=1.0, apply_unit_scale=True, axis_forward="-Z", axis_up="Y", use_mesh_modifiers=True, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False, bake_anim_use_all_bones=True, bake_anim_force_startend_keying=True, bake_anim_step=1, bake_anim_simplify_factor=0.0)
+    bpy.ops.export_scene.fbx(filepath=os.path.join(output, name + ".fbx"), use_selection=True, object_types={"ARMATURE", "MESH"}, colors_type="SRGB", global_scale=1.0, apply_unit_scale=True, axis_forward="-Z", axis_up="Y", use_mesh_modifiers=True, add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False, bake_anim_use_all_bones=True, bake_anim_force_startend_keying=True, bake_anim_step=1, bake_anim_simplify_factor=0.0)
 
 
-def reef(name, body_color, fin_color, shape, striped=False, spines=False):
-    clear()
-    body_mat = material(name + "Body", body_color, 0.38)
-    fin_mat = material(name + "Fin", fin_color, 0.45)
-    white_mat = material(name + "White", (0.86, 0.94, 0.94), 0.45)
-    black_mat = material(name + "Eye", (0.005, 0.01, 0.02), 0.25)
-    sx, sy, sz = shape
-    parts = [sphere("Body", (0.0, 0.0, 0.0), shape, body_mat), sphere("Belly", (0.0, -0.08, -sz * 0.38), (sx * 0.82, sy * 0.78, sz * 0.45), white_mat, segments=16, rings=10)]
-    for sign in (-1.0, 1.0):
-        parts.append(sphere("EyeWhite", (sign * sx * 0.65, -sy * 0.65, sz * 0.22), (sx * 0.2, sy * 0.15, sx * 0.2), white_mat, segments=12, rings=8))
-        parts.append(sphere("EyeBlack", (sign * sx * 0.77, -sy * 0.72, sz * 0.23), (sx * 0.1, sy * 0.09, sx * 0.1), black_mat, segments=12, rings=8))
-        parts.append(side_fin("SideFin", sign, sx, sy, sz, fin_mat, "FinL" if sign < 0 else "FinR"))
-    dorsal = [(-sx * 0.1, -sy * 0.35, sz * 0.75), (0.0, sy * 0.2, sz * 1.55), (sx * 0.1, sy * 0.55, sz * 0.7)]
-    parts.append(mesh_object("DorsalFin", dorsal, [(0, 1, 2), (2, 1, 0)], fin_mat, "Root"))
-    if striped:
-        for y in (-sy * 0.35, sy * 0.15):
-            parts.append(sphere("Stripe", (0.0, y, 0.0), (sx * 1.015, sy * 0.12, sz * 1.015), fin_mat, segments=16, rings=10))
-    if spines:
-        for index in range(7):
-            y = -sy * 0.45 + index * sy * 0.15
-            parts.append(cylinder("Spine", (0.0, y, sz * 0.7), (0.0, y + sy * 0.08, sz * 1.75), 0.025, fin_mat))
-    parts.append(tail_fin("TailFin", sy * 0.72, sy * 0.8, fin_mat))
-    mesh = join(name + "Mesh", parts)
-    rig = armature(name, sy * 2.0)
-    mesh.parent = rig
-    modifier = mesh.modifiers.new("Armature", "ARMATURE")
-    modifier.object = rig
-    export(name, rig, mesh, sy * 2.0)
+
+def colors(name,t,z,back,flank):
+    c=blend(flank,back,max(0,z*.92+.1))
+    if z<-.42:
+        c=blend(c,"E8FAE6",(-z-.42)*2)
+    if name in ("Clownfish","Lionfish","ReefFishAngel","Butterflyfish"):
+        centers = {"Clownfish":[.22,.51,.81],"Lionfish":[.11,.22,.33,.44,.55,.66,.77,.88],"ReefFishAngel":[.22,.45,.67],"Butterflyfish":[.14,.68]}[name]
+        d=min(abs(t+k*z-.03*z*z-x) for x,k in [(x, -.043 if name!="Lionfish" else .082) for x in centers])
+        w=.023 if name=="Lionfish" else .049
+        if d<w+.032:
+            c=blend("161732" if name!="Lionfish" else "AC2930","FFF6DD" if name!="Butterflyfish" else "111B32",(w+.022-d)*55)
+    if name=="BlueTang" and abs(z-.28+.15*sin(t*8))<.32 and .22<t<.89:
+        c="0C1C4E"
+    if name=="ReefFishBlue" and -.04<z<.21:
+        c="81FFFF"
+    if name=="Grouper" and sin(42*t+sin(z*16))>.62:
+        c=blend(c,"13374C",.52)
+    if name=="Shark" and -.25<z<.32 and .21<t<.36 and cos(126*t-z*.6)>.32:
+        c="243D51"
+    return c
 
 
-def shark():
-    clear()
-    grey = material("SharkGrey", (0.18, 0.34, 0.42), 0.42)
-    white = material("SharkBelly", (0.62, 0.76, 0.78), 0.55)
-    black = material("SharkEye", (0.005, 0.008, 0.01), 0.25)
-    parts = [sphere("Body", (0.0, 0.0, 0.0), (0.62, 1.8, 0.48), grey, segments=28, rings=16), sphere("Snout", (0.0, -1.42, -0.04), (0.48, 0.65, 0.35), grey), sphere("Belly", (0.0, -0.15, -0.28), (0.52, 1.5, 0.27), white)]
-    for sign in (-1.0, 1.0):
-        parts.append(sphere("Eye", (sign * 0.38, -1.4, 0.14), (0.055, 0.08, 0.055), black, segments=12, rings=8))
-        vertices = [(sign * 0.42, -0.2, -0.08), (sign * 1.55, 0.65, -0.32), (sign * 0.42, 0.7, -0.05)]
-        parts.append(mesh_object("Pectoral", vertices, [(0, 1, 2), (2, 1, 0)], grey, "FinL" if sign < 0 else "FinR"))
-    vertices = [(0.0, -0.35, 0.38), (0.0, 0.25, 1.25), (0.0, 0.85, 0.35)]
-    parts.append(mesh_object("Dorsal", vertices, [(0, 1, 2), (2, 1, 0)], grey, "Root"))
-    parts.append(tail_fin("TailFin", 1.45, 1.05, grey))
-    mesh = join("SharkMesh", parts)
-    rig = armature("Shark", 3.6)
-    mesh.parent = rig
-    modifier = mesh.modifiers.new("Armature", "ARMATURE")
-    modifier.object = rig
-    export("Shark", rig, mesh, 3.6)
+def fin(points,color,tip,bone):
+    front=[g.add(p,color if i in (0,len(points)-1) else tip,bone) for i,p in enumerate(points)]
+    center=sum((Vector(p) for p in points),Vector())/len(points)
+    n=(Vector(points[1])-Vector(points[0])).cross(Vector(points[-1])-Vector(points[0])).normalized()
+    for sign in (-1,1):
+        m=g.add(center+n*.026*sy,color,bone)
+        for i in range(len(points)):
+            g.face([front[i-1],front[i],m])
 
 
-def ray():
-    clear()
-    blue = material("RayBlue", (0.12, 0.32, 0.42), 0.48)
-    edge = material("RayEdge", (0.25, 0.58, 0.63), 0.45)
-    white = material("RayBelly", (0.62, 0.78, 0.78), 0.6)
-    black = material("RayEye", (0.005, 0.01, 0.015), 0.3)
-    parts = [sphere("Body", (0.0, -0.1, 0.0), (0.58, 0.9, 0.17), blue, segments=24, rings=12)]
-    for sign, bone in ((-1.0, "FinL"), (1.0, "FinR")):
-        vertices = [(0.0, -1.05, 0.0), (sign * 1.75, 0.0, -0.02), (sign * 0.85, 0.72, 0.0), (0.0, 0.55, 0.08), (0.0, -0.1, 0.18), (0.0, -0.1, -0.12)]
-        faces = [(0, 1, 4), (1, 2, 4), (2, 3, 4), (1, 0, 5), (2, 1, 5), (3, 2, 5)]
-        parts.append(smooth(mesh_object("Wing", vertices, faces, edge, bone)))
-    for sign in (-1.0, 1.0):
-        parts.append(sphere("Eye", (sign * 0.28, -0.73, 0.13), (0.055, 0.07, 0.045), black, segments=12, rings=8))
-    parts.append(sphere("Belly", (0.0, -0.1, -0.1), (0.48, 0.75, 0.08), white, segments=16, rings=10))
-    parts.append(cylinder("Tail", (0.0, 0.55, 0.0), (0.0, 2.25, -0.05), 0.025, blue, "Tail", 8))
-    mesh = join("RayMesh", parts)
-    rig = armature("Ray", 2.0)
-    mesh.parent = rig
-    modifier = mesh.modifiers.new("Armature", "ARMATURE")
-    modifier.object = rig
-    export("Ray", rig, mesh, 2.0)
-
-
-reef("ReefFishBlue", (0.03, 0.35, 0.72), (0.1, 0.85, 0.9), (0.34, 0.62, 0.25))
-reef("ReefFishGold", (0.95, 0.48, 0.04), (0.95, 0.82, 0.12), (0.4, 0.58, 0.32), True)
-reef("ReefFishAngel", (0.22, 0.12, 0.62), (0.65, 0.35, 0.9), (0.38, 0.5, 0.55), True)
-reef("Clownfish", (0.95, 0.28, 0.03), (0.92, 0.92, 0.88), (0.32, 0.55, 0.24), True)
-reef("BlueTang", (0.04, 0.2, 0.72), (0.95, 0.75, 0.05), (0.36, 0.62, 0.22))
-reef("Butterflyfish", (0.9, 0.72, 0.08), (0.04, 0.08, 0.12), (0.42, 0.48, 0.58), True)
-reef("Lionfish", (0.52, 0.12, 0.08), (0.85, 0.65, 0.35), (0.38, 0.65, 0.32), True, True)
-reef("Grouper", (0.22, 0.38, 0.2), (0.5, 0.62, 0.28), (0.55, 0.95, 0.42), True)
-shark()
-ray()
-print(output)
+from mathutils import Vector
+species=[
+    ("ReefFishBlue",.166,.72,.24,"145198","00BCCA","FFE66D"),
+    ("ReefFishGold",.188,.61,.32,"D53215","FF9732","FFD857"),
+    ("ReefFishAngel",.166,.54,.48,"3C2377","945AD9","FFCA4C"),
+    ("Clownfish",.156,.51,.245,"F03D0B","FF781A","E43911"),
+    ("BlueTang",.175,.62,.34,"1F34B7","228BF2","FFCA13"),
+    ("Butterflyfish",.138,.49,.43,"F2A91A","FFDE43","FEF2AA"),
+    ("Lionfish",.237,.66,.31,"672C45","FF9D6C","FFF7CE"),
+    ("Grouper",.36,1.05,.427,"24465B","82A36B","F19543"),
+    ("Shark",.47,1.95,.44,"243753","799AAE","4D7892"),
+    ("Ray",.52,.98,.18,"104065","42AAB1","91EBEF")
+]
+for name,sx,sy,sz,back,flank,edge in species:
+    reset()
+    for action in list(bpy.data.actions):
+        bpy.data.actions.remove(action)
+    shark=name=="Shark"
+    ray=name=="Ray"
+    g=Geometry()
+    rows=[]
+    for j in range(41):
+        t=j/40
+        y=(t*2-1)*sy
+        radius=.075+max(0,sin(pi*t**.78))**.61*(1.12-.46*t)
+        if t>.7:
+            radius*=1-.39*(t-.7)/.3
+        w=max(0,(t-.71)/.29)
+        row=[]
+        for i in range(16):
+            a=tau*i/16
+            z=sin(a)
+            row.append(g.add((sx*radius*cos(a),y,sz*radius*z-.038*sz*(1-t)),colors(name,t,z,back,flank),{"Root":1-w,"Tail":w}))
+        rows.append(row)
+    g.shell(rows,True)
+    for sign,bone in [(-1,"FinL"),(1,"FinR")]:
+        ex,ey,ez=sign*sx*(.806 if shark else .727),-sy*.666,sz*(.42 if ray else .197)
+        r=sy*(.035 if shark else .078)
+        for offset,size,c in [(0,1.18,"EFBC55"),(.39,.87,"08172B"),(1,.26,"EDFFFF")]:
+            g.ball((ex+sign*r*offset,ey,ez+.26*r*max(0,offset-.5)),(r*.69*size,r*size,r*size),c,10,6,"Root")
+        if ray:
+            fin([(sign*.15,-.84,.025),(sign*.92,-.53,.1),(sign*2.03,-.12,.06),(sign*1.07,.35,-.044),(sign*.36,.76,0),(sign*.11,.48,.015)],back,flank,bone)
+            g.tube((sign*.194,-.72,.05),(sign*.275,-1.16,.11),.093,flank,.028,8,"Root")
+        else:
+            span=sx*(3.52 if shark or name=="Lionfish" else 2.45)
+            fin([(sign*.63*sx,-sy*.37,-.24*sz),(sign*span,sy*.385,-sz*.83),(sign*sx*1.64,sy*.25,-sz*.35),(sign*.68*sx,sy*.28,-sz*.31)],back,edge,bone)
+            if name=="Lionfish":
+                for k in range(7):
+                    g.tube((sign*.14,-.27,-.049),(sign*(.73-k*.045),.1+k*.076,-.26),.023,flank,.004,6,bone,end_color=edge)
+            if shark:
+                jaw=[(.156,-1.861,-.112),(.289,-1.722,-.103),(.36,-1.566,-.128),(.398,-1.383,-.16),(.38,-1.301,-.213)]
+                for a,b in zip(jaw,jaw[1:]):
+                    g.tube((sign*a[0],*a[1:]),(sign*b[0],*b[1:]),.022,"061426",.019,8,"Root")
+            if name=="Lionfish":
+                fin([(sign*.135,-.19,-.01),(sign*.618,.095,-.205),(sign*.465,.426,-.203),(sign*.133,.19,-.02)],"B33223","FF8950",bone)
+            if name=="Grouper":
+                for j in range(12):
+                    t=.28+j*.036
+                    z=.15+.32*sin(j*2.5)
+                    r=(.075+sin(pi*t**.78)**.61*(1.12-.46*t))*(1-z*z)**.5
+                    g.ball((sign*sx*r,(t*2-1)*sy,sz*z),(.018,.034,.029),"FFD059",6,4,"Root")
+    if ray:
+        g.tube((0,.63,0),(0,2.38,-.1),.072,back,.008,8,"Tail")
+    else:
+        if name in ("ReefFishAngel","Butterflyfish"):
+            fin([(0,-.7*sy,-.39*sz),(0,.1*sy,-1.84*sz),(0,.59*sy,-.57*sz),(0,.32*sy,-.43*sz)],back,edge,"Root")
+            for sign in (-1,1):
+                g.tube((sign*.035,-.26*sy,-.66*sz),(sign*.043,.32*sy,-1.95*sz),.017,edge,.003,6,"Root")
+        else:
+            fin([(0,.1*sy,-.61*sz),(0,.55*sy,-1.06*sz),(0,.68*sy,-.37*sz)],back,edge,"Root")
+        d=2.76 if shark else 1.53 if name!="ReefFishAngel" else 1.86
+        fin([(0,-.47*sy,.59*sz),(0,.17*sy,d*sz),(0,.24*sy,1.32*sz),(0,.61*sy,.47*sz),(0,.29*sy,.31*sz)],back,back if shark else edge,"Root")
+        if name=="Lionfish":
+            for k in range(10):
+                g.tube((0,-.31+k*.068,.132),(0,-.29+k*.095,.76-.039*k),.023,back,.003,6,"Root",end_color=edge)
+        if name in ("Clownfish","Grouper"):
+            fin([(0,sy*.9,0),(0,sy*1.27,-.63*sz),(0,sy*1.47,-.56*sz),(0,sy*1.51,0),(0,sy*1.47,.56*sz),(0,sy*1.27,.63*sz)],flank,edge,"Tail")
+        for sign in ([] if name in ("Clownfish","Grouper") else (-1,1)):
+            top=.61 if shark and sign>0 else .406 if shark else .55
+            fin([(0,sy*.917,0),(0,sy*1.12,sign*sy*.132),(0,sy*(1.48 if sign>0 else 1.39),sign*sy*top),(0,sy*1.309,sign*sy*.267),(0,sy*1.19,0)],edge,back if shark else edge,"Tail")
+        g.tube((0,sy*.88,0),(0,sy*1.159,0),sx*.212,flank,.022*sy,10,"Tail")
+        if not shark:
+            g.tube((-.14*sx,-sy,-.018*sy),(.14*sx,-sy,-.018*sy),sy*.016,"291D2C",n=8,bone="Root")
+    mesh=g.object(name+"Mesh")
+    rig=armature(name,sy*2)
+    mesh.parent=rig
+    mesh.modifiers.new("Armature","ARMATURE").object=rig
+    export(name,rig,mesh,sy*2)

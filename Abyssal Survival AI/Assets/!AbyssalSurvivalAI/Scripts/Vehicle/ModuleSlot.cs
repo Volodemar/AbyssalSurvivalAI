@@ -10,6 +10,13 @@ public sealed class ModuleSlot : MonoBehaviour
     public ModuleDefinition Definition => definition;
     public bool IsPurchased { get; private set; }
 
+    public Vector3 AimPoint(Vector3 eye)
+    {
+        Vector3 center = targetCollider.bounds.center;
+        Vector3 side = targetCollider.ClosestPoint(eye);
+        return Vector3.Lerp(side, center, 0.12f);
+    }
+
     public void SetPurchased(bool purchased)
     {
         IsPurchased = purchased;

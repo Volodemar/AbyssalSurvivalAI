@@ -24,7 +24,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: -2516740432682644119}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.035672463, y: -0.027406378, z: -0.60861945, w: 0.79218614}
+  m_LocalRotation: {x: 0.018197497, y: -0.013980742, z: -0.6090758, w: 0.79278}
   m_LocalPosition: {x: 0.0025, y: 0.0061999997, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -120,10 +120,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -3798298920815004161, guid: a4d62ac24747602c28b02fcd94fb8e5b, type: 3}
-  - {fileID: 2822728316576684632, guid: a4d62ac24747602c28b02fcd94fb8e5b, type: 3}
-  - {fileID: 3254576391972301872, guid: a4d62ac24747602c28b02fcd94fb8e5b, type: 3}
-  - {fileID: -2790717222030066007, guid: a4d62ac24747602c28b02fcd94fb8e5b, type: 3}
+  - {fileID: 2100000, guid: 806e91a2a6e94d253976378c363511d8, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -159,8 +156,8 @@ SkinnedMeshRenderer:
   m_BlendShapeWeights: []
   m_RootBone: {fileID: -2454298755124940331}
   m_AABB:
-    m_Center: {x: 0.000014329329, y: 0.0079491045, z: 0.00009300001}
-    m_Extent: {x: 0.0064783543, y: 0.0079491045, z: 0.0033169994}
+    m_Center: {x: 0, y: 0.0076824916, z: 0.00079900015}
+    m_Extent: {x: 0.0053641703, y: 0.0077816914, z: 0.004402999}
   m_DirtyAABB: 0
 --- !u!1 &919132149155446097
 GameObject:
@@ -234,7 +231,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FishController
   animator: {fileID: 5866666021909216657}
-  isPredator: 0
 --- !u!65 &294978496279876287
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -254,8 +250,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1.4, y: 1, z: 1.8}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1.072834, y: 0.88059986, z: 1.5563383}
+  m_Center: {x: 0, y: 0.0799, z: -0.14824915}
 --- !u!114 &2090288700110294643
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -359,7 +355,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4971142140438929993}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.035672463, y: -0.027406378, z: 0.60861945, w: 0.79218614}
+  m_LocalRotation: {x: 0.018197497, y: 0.013980742, z: 0.6090758, w: 0.79278}
   m_LocalPosition: {x: -0.0025, y: 0.0061999997, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0

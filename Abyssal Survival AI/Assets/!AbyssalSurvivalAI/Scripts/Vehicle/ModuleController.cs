@@ -25,6 +25,26 @@ public sealed class ModuleController : MonoBehaviour
     public bool HasSonarModule => IsPurchased("sonar");
     public bool ScanActive => Time.time < scanUntil;
     public bool SonarActive => Time.time < sonarUntil;
+    public float Cooldown => Mathf.Max(0f, sonarReadyTime - Time.time);
+    public ResourceCollectible ScanTarget { get; private set; }
+
+    public ModuleSlot NearestSlot(Vector3 eye)
+    {
+        ModuleSlot nearest = null;
+        float score = float.MaxValue;
+        foreach (var slot in slots)
+        {
+            if (slot.IsPurchased)
+                continue;
+            float distance = (slot.AimPoint(eye) - eye).sqrMagnitude;
+            if (slot.Definition.Cost > player.Survival.Coins || distance >= score)
+                continue;
+            nearest = slot;
+            score = distance;
+        }
+        return nearest;
+    }
+
     public bool SonarReady => Time.time >= sonarReadyTime;
     public string ScanStatus => scanStatus;
     public string SonarStatus => sonarStatus;
@@ -52,16 +72,13 @@ public sealed class ModuleController : MonoBehaviour
 
     public void OpenPurchase(ModuleSlot slot)
     {
-        if (!IsInitialized || slot == null || slot.IsPurchased)
+        if (!IsInitialized || !player.IsSwimming || player.Shopping || slot == null || slot.IsPurchased)
             return;
 
         current = slot;
         current.SetHovered(false);
-        player.enabled = false;
-        player.Swimmer.enabled = false;
+        player.SetShopping(true);
         interaction.enabled = false;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
         uiManager.Open(moduleWindow);
         moduleWindow.Show(current.Definition, player.Survival.Coins >= current.Definition.Cost, false);
     }
@@ -77,6 +94,7 @@ public sealed class ModuleController : MonoBehaviour
         ApplyEffects();
         player.SaveState();
         moduleWindow.Show(current.Definition, false, true);
+        player.Feedback.Reward("Установлено   /   " + current.Definition.DisplayName);
         return true;
     }
 
@@ -84,23 +102,21 @@ public sealed class ModuleController : MonoBehaviour
     {
         current = null;
         uiManager.Open(gameWindow);
-        player.enabled = true;
-        player.Swimmer.enabled = player.IsSwimming;
+        player.SetShopping(false);
         interaction.enabled = true;
-        Cursor.lockState = player.IsSwimming ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !player.IsSwimming;
     }
 
     public bool TriggerScan()
     {
-        if (!IsInitialized || !HasScannerModule || player.IsSwimming)
+        if (!IsInitialized || !HasScannerModule || player.IsSwimming || ScanActive)
             return false;
 
         int plants = 0;
         int fishes = 0;
         int chests = 0;
         float nearestChest = float.MaxValue;
-        foreach (ResourceCollectible resource in Object.FindObjectsByType<ResourceCollectible>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+        ScanTarget = null;
+        foreach (ResourceCollectible resource in player.Content.Resources())
         {
             if (resource.IsCollected)
                 continue;
@@ -116,7 +132,11 @@ public sealed class ModuleController : MonoBehaviour
             else
             {
                 chests++;
-                nearestChest = Mathf.Min(nearestChest, distance);
+                if (distance < nearestChest)
+                {
+                    nearestChest = distance;
+                    ScanTarget = resource;
+                }
             }
         }
 
