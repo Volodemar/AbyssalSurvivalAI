@@ -87,6 +87,10 @@ public sealed class CockpitController : MonoBehaviour
         float depth = Mathf.Clamp01(-bathyscaphe.transform.position.y / 120f);
         depthNeedle.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(132f, -132f, depth));
         var mouse = Mouse.current;
+#if ABYSS_INPUT_TRACE && UNITY_WEBGL && !UNITY_EDITOR
+        Vector2 before = new Vector2(cameraYaw, cameraPitch);
+        int pressed = 0;
+#endif
         Vector2 movement = DivePointer.Turn(1f);
         Vector2 cursor = mouse.position.ReadValue();
         bool outside = !DivePointer.Locked && DivePointer.OutsideCockpit(ref cursor);
@@ -134,6 +138,9 @@ public sealed class CockpitController : MonoBehaviour
         {
             captured = target;
             edgeSpeed = Vector2.zero;
+#if ABYSS_INPUT_TRACE && UNITY_WEBGL && !UNITY_EDITOR
+            pressed = 1 + (int)target.ControlType;
+#endif
             Activate(target);
             if (!mouse.leftButton.isPressed)
                 Release();
@@ -147,6 +154,15 @@ public sealed class CockpitController : MonoBehaviour
         Hint = focus ? Describe(focus.ControlType) : "";
         if (!captured)
             UpdateCamera(aim);
+#if ABYSS_INPUT_TRACE && UNITY_WEBGL && !UNITY_EDITOR
+        Vector3 actual = playerCamera.transform.localEulerAngles;
+        DivePointer.Record(captured ? Vector2.zero : edgeSpeed * (cameraTurnSpeed * Time.deltaTime), before,
+            new Vector2(Mathf.DeltaAngle(0, actual.y), Mathf.DeltaAngle(0, actual.x)), aim,
+            target ? 1 + (int)target.ControlType : 0, captured ? 1 + (int)captured.ControlType : 0, pressed,
+            (mouse.leftButton.wasPressedThisFrame ? 1 : 0) | (mouse.leftButton.isPressed ? 2 : 0) |
+            (outside ? 4 : 0) | (target && !Available(target.ControlType) ? 8 : 0) |
+            (mouse.rightButton.wasPressedThisFrame ? 16 : 0));
+#endif
         RefreshInstruments();
     }
 

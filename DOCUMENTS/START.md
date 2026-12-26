@@ -45,6 +45,7 @@
 | Звуковые эффекты приборов, воды и событий вылазки | `ARCHITECTURE.md`, `ART.md`, `GAME.md` | `unity-dive-audio` |
 | Размещение и проверка исследуемых мест и добычи на дне | `GAME.md`, `ARCHITECTURE.md` | `unity-survey-sites` |
 | Бортовая карта глубин, сканирование и метки объектов | `GAME.md`, `ARCHITECTURE.md` | `unity-depth-chart` |
+| Диагностика щелчков, потери захвата и поворота камеры | `ARCHITECTURE.md`, `CHECKS.md` | `unity-input-trace` |
 | Добавление другой механики | `GAME.md`: владельцы систем | Сначала профильный скилл механики |
 | Финализация подхода | `APPROACH.md` | Изменяемый скилл |
 

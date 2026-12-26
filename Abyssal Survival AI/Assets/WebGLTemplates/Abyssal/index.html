@@ -32,6 +32,11 @@
     const cover = document.querySelector("section")
     const progress = document.querySelector("progress")
     canvas.addEventListener("contextmenu", event => event.preventDefault())
+    canvas.parentElement.addEventListener("pointerdown", event => {
+      if (event.target !== event.currentTarget || !canvas.classList.contains("piloting")) return
+      event.preventDefault()
+      if (document.activeElement !== canvas) canvas.focus({preventScroll:true})
+    })
     createUnityInstance(canvas, {
       dataUrl: "Build/{{{ DATA_FILENAME }}}",
       frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",

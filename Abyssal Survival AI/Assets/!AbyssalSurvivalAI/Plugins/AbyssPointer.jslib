@@ -1,4 +1,9 @@
 mergeInto(LibraryManager.library, {
+  AbyssTraceFrame: function(frame, dt, dx, dy, sx, sy, oldYaw, oldPitch, yaw, pitch, ax, ay, hover, held, action, flags) {
+    var trace = window.abyssInputTrace;
+    if (trace) trace.frame(Module.abyssPointer, frame, dt, dx, dy, sx, sy, oldYaw, oldPitch, yaw, pitch,
+                           ax, ay, hover, held, action, flags);
+  },
   AbyssMode: function(mode) {
     var canvas = Module.canvas;
     var state = Module.abyssPointer;
@@ -6,7 +11,6 @@ mergeInto(LibraryManager.library, {
       state = Module.abyssPointer = { mode: 0, pending: false, locked: false, pause: false, x: 0, y: 0, edge: false, pointer: null };
       state.center = function() {
         state.panX = state.panY = 0;
-        state.returnX = state.returnY = false;
       };
       state.resetTracking = function() {
         state.drifting = false;
@@ -33,7 +37,9 @@ mergeInto(LibraryManager.library, {
         if (state.pending && performance.now() - state.pending < 1500) return;
         if (document.activeElement !== canvas) canvas.focus({preventScroll:true});
         var request = state.pending = performance.now();
-        var failed = function() {
+        if (window.abyssInputTrace) window.abyssInputTrace.event("request", state);
+        var failed = function(reason) {
+          if (window.abyssInputTrace) window.abyssInputTrace.event("denied", state, reason && reason.name);
           if (state.pending === request) state.pending = false;
         };
         try {
@@ -84,7 +90,11 @@ mergeInto(LibraryManager.library, {
       window.addEventListener("click", function(e) {
         if (state.mode === 0 || state.pause || e.button !== 0 || !e.isTrusted) return;
         if (state.mode === 2) e.preventDefault();
-        else if (e.target !== canvas) return;
+        else {
+          var bounds = canvas.getBoundingClientRect();
+          if (e.target !== canvas || e.clientX < bounds.left || e.clientX >= bounds.right ||
+              e.clientY < bounds.top || e.clientY >= bounds.bottom) return;
+        }
         state.request();
       }, true);
       var keepFocus = function(e) {
@@ -94,24 +104,10 @@ mergeInto(LibraryManager.library, {
       window.addEventListener("dragstart", keepFocus, true);
       window.addEventListener("auxclick", keepFocus, true);
       window.addEventListener("contextmenu", keepFocus, true);
-      state.steer = function(axis, returning, position, motion) {
-        if (motion === 0) return 0;
-        var back = state[axis] * motion < 0;
+      state.steer = function(axis, position, motion) {
+        if (motion === 0) return;
         var outward = position * motion > 0;
-        if (back) state[returning] = true;
-        if (Math.abs(position) < .35) {
-          state[axis] = 0;
-          if (!state[returning]) return motion;
-          if (Math.abs(position) < .10 || outward) state[returning] = false;
-          return 0;
-        }
-        if (!outward) {
-          state[axis] = 0;
-          return state[returning] ? 0 : motion;
-        }
-        state[returning] = false;
-        state[axis] = Math.max(-1, Math.min(1, position));
-        return motion;
+        state[axis] = outward && Math.abs(position) >= .35 ? Math.max(-1, Math.min(1, position)) : 0;
       };
       canvas.addEventListener("mouseleave", function(e) {
         if (state.mode === 0 || state.fromTab || state.pause || !document.hasFocus()) return;
@@ -139,8 +135,6 @@ mergeInto(LibraryManager.library, {
       canvas.addEventListener("mouseenter", function() {
         state.edge = false;
         if (state.mode === 2 && !state.sync()) {
-          if (state.panX) state.returnX = true;
-          if (state.panY) state.returnY = true;
           state.panX = state.panY = 0;
         }
       });
@@ -162,8 +156,8 @@ mergeInto(LibraryManager.library, {
         var y = -(e.movementY || 0);
         if (state.mode === 2 && !captured) {
           var r = canvas.getBoundingClientRect();
-          x = state.steer("panX", "returnX", (e.clientX - r.left) * 2 / r.width - 1, x);
-          y = state.steer("panY", "returnY", 1 - (e.clientY - r.top) * 2 / r.height, y);
+          state.steer("panX", (e.clientX - r.left) * 2 / r.width - 1, x);
+          state.steer("panY", 1 - (e.clientY - r.top) * 2 / r.height, y);
         }
         state.x += x;
         state.y += y;
@@ -188,6 +182,7 @@ mergeInto(LibraryManager.library, {
     state.center();
     canvas.classList.toggle("piloting", mode !== 0);
     document.body.classList.toggle("diving", mode === 2);
+    if (window.abyssInputTrace) window.abyssInputTrace.event("mode", state);
     if (mode === 0) {
       state.pending = false;
       if (document.pointerLockElement === canvas) document.exitPointerLock();

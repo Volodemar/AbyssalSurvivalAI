@@ -20,7 +20,12 @@ public static class AbyssalBuild
     }
 
     [MenuItem("Abyssal/Проверить сборку WebGL")]
-    public static void WebGL()
+    public static void WebGL() => Build(false);
+
+    [MenuItem("Abyssal/Собрать WebGL для диагностики мыши")]
+    public static void TraceWebGL() => Build(true);
+
+    private static void Build(bool trace)
     {
         Require(Application.dataPath.EndsWith("/Abyssal Survival AI/Assets") &&
                     !EditorApplication.isPlayingOrWillChangePlaymode,
@@ -89,8 +94,15 @@ public static class AbyssalBuild
 
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
         PlayerSettings.WebGL.template = "PROJECT:Abyssal";
-        const string output = "Builds/docs";
-        var report = BuildPipeline.BuildPlayer(scenes, output, BuildTarget.WebGL, BuildOptions.None);
+        string output = trace ? "Builds/Input/docs" : "Builds/docs";
+        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = scenes,
+            locationPathName = output,
+            target = BuildTarget.WebGL,
+            options = BuildOptions.None,
+            extraScriptingDefines = trace ? new[] { "ABYSS_INPUT_TRACE" } : Array.Empty<string>()
+        });
         Require(report.summary.result == BuildResult.Succeeded && report.summary.totalErrors == 0,
                 $"Результат сборки {report.summary.result}, ошибок {report.summary.totalErrors}");
         File.WriteAllText(Path.Combine(output, ".nojekyll"), "");

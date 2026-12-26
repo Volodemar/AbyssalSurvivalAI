@@ -30,7 +30,29 @@ public static class DivePointer
         return Mathf.Sign(lean) * rate;
     }
 
-    public static Vector2 Turn(float sensitivity) => new Vector2(AbyssInput(2), AbyssInput(3)) * sensitivity;
+#if ABYSS_INPUT_TRACE
+    [DllImport("__Internal")] private static extern void AbyssTraceFrame(int frame, float dt, float dx, float dy,
+        float stepX, float stepY, float fromYaw, float fromPitch, float yaw, float pitch, float aimX, float aimY,
+        int hovered, int held, int activated, int flags);
+
+    private static Vector2 filtered;
+
+    public static void Record(Vector2 command, Vector2 before, Vector2 after, Vector2 aim, int hovered = 0,
+                              int held = 0, int activated = 0, int flags = 0)
+    {
+        AbyssTraceFrame(Time.frameCount, Time.deltaTime, filtered.x, filtered.y, command.x, command.y, before.x,
+                        before.y, after.x, after.y, aim.x, aim.y, hovered, held, activated, flags);
+    }
+#endif
+
+    public static Vector2 Turn(float sensitivity)
+    {
+        var delta = new Vector2(AbyssInput(2), AbyssInput(3));
+#if ABYSS_INPUT_TRACE
+        filtered = delta;
+#endif
+        return delta * sensitivity;
+    }
 
     public static bool OutsideCockpit(ref Vector2 cursor)
     {
