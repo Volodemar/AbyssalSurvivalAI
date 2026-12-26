@@ -116,7 +116,7 @@ class Game(BaseHTTPRequestHandler):
         self.end_headers()
 
 
-def serve(port, log):
+def serve(port, log, launch=None):
     if not (DIAGNOSTIC / "index.html").is_file():
         raise SystemExit("Сначала выполните AbyssalBuild.TraceWebGL.")
     with ThreadingHTTPServer(("127.0.0.1", port), Game) as server:
@@ -126,7 +126,14 @@ def serve(port, log):
         server.journal = logging.getLogger("input")
         server.journal.setLevel(logging.INFO)
         server.journal.addHandler(handler)
-        print(f"Игра с записью http://{server.address}/?trace=1  Журнал {log}", flush=True)
+        url = f"http://{server.address}/"
+        if launch != "trace":
+            print(f"Игра без записи {url}", flush=True)
+        if launch != "normal":
+            print(f"Игра с записью {url}?trace=1  Журнал {log}", flush=True)
+        if launch:
+            import webbrowser
+            webbrowser.open_new_tab(url + ("?trace=1" if launch == "trace" else ""))
         try:
             server.serve_forever()
         except KeyboardInterrupt:
@@ -139,5 +146,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Локальный запуск диагностики мыши")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--log", type=Path, default=LOG)
+    parser.add_argument("--open", choices=["normal", "trace"])
     args = parser.parse_args()
-    serve(args.port, args.log.resolve())
+    serve(args.port, args.log.resolve(), args.open)

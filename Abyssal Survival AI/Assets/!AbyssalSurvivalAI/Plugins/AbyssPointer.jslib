@@ -10,7 +10,7 @@ mergeInto(LibraryManager.library, {
     if (!state) {
       state = Module.abyssPointer = { mode: 0, pending: false, locked: false, pause: false, x: 0, y: 0, edge: false, pointer: null };
       state.clear = function() {
-        state.x = state.y = 0;
+        state.x = state.y = state.buttons = 0;
         state.edge = state.entered = state.trimEntry = state.recenter = state.placing = false;
         document.body.classList.remove("placing");
       };
@@ -29,7 +29,23 @@ mergeInto(LibraryManager.library, {
         state.drifting = false;
         state.lockX = state.lockY = null;
         state.moved = 0;
-        state.sumX = state.sumY = state.afterClick = 0;
+        state.sumX = state.sumY = 0;
+        state.clickWatch = null;
+      };
+      state.startRelock = function(reason) {
+        if (state.relock || state.pause || !state.mode || document.hidden || !document.hasFocus()) return;
+        state.clickWatch = null;
+        if (window.abyssInputTrace) window.abyssInputTrace.event(reason, state);
+        if (!state.locked) {
+          state.request();
+          return;
+        }
+        state.relock = { requested:false, until:performance.now() + 1500 };
+        try {
+          document.exitPointerLock();
+        } catch (error) {
+          state.finishRelock(false);
+        }
       };
       state.finishRelock = function(success) {
         if (!state.relock) return;
@@ -91,6 +107,10 @@ mergeInto(LibraryManager.library, {
       });
       window.addEventListener("keydown", function(e) {
         if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || state.mode === 0) return;
+        if (e.code === "KeyR" && e.isTrusted && !e.shiftKey && !e.isComposing && !state.buttons) {
+          state.sync();
+          state.startRelock("manualRelock");
+        }
         if (e.code === "Tab") {
           e.preventDefault();
           if (state.mode === 1) {
@@ -106,7 +126,9 @@ mergeInto(LibraryManager.library, {
           e.preventDefault();
           if (document.activeElement !== canvas) canvas.focus({preventScroll:true});
         } else if (e.target !== canvas) return;
-        if (state.sync() || state.relock) return;
+        var captured = state.sync();
+        state.buttons = e.buttons;
+        if (captured || state.relock) return;
         if (e.isTrusted && e.button === 0 && state.locked && state.drifting) {
           state.repair = true;
           document.exitPointerLock();
@@ -126,6 +148,7 @@ mergeInto(LibraryManager.library, {
         }
       }, true);
       var finishPlacement = function(e) {
+        if (e.pointerType === "mouse") state.buttons = e.buttons || 0;
         if (!state.placing) return;
         if (e.type === "pointerup" && e.button === 2 && state.mode === 1 && !state.edge && state.travel < 5)
           state.recenter = true;
@@ -146,8 +169,10 @@ mergeInto(LibraryManager.library, {
           if (e.target !== canvas || e.clientX < bounds.left || e.clientX >= bounds.right ||
               e.clientY < bounds.top || e.clientY >= bounds.bottom) return;
         }
-        if (state.sync()) state.afterClick = performance.now() + 750;
-        else state.request();
+        if (state.sync()) {
+          var now = performance.now();
+          state.clickWatch = { until:now + 750, last:now, first:true };
+        } else state.request();
       }, true);
       var keepFocus = function(e) {
         if (state.mode === 2 && !state.pause) e.preventDefault();
@@ -178,25 +203,28 @@ mergeInto(LibraryManager.library, {
         if (state.mode === 0 || state.pause) return;
         var captured = state.sync();
         if (state.pause || state.relock) return;
+        state.buttons = e.buttons;
         var x = e.movementX || 0;
         var y = -(e.movementY || 0);
         if (captured && e.isTrusted) {
           state.sumX += x;
           state.sumY += y;
-          if (state.afterClick && (x || y)) {
-            var recent = performance.now() <= state.afterClick;
-            state.afterClick = 0;
+          var watch = state.clickWatch;
+          if (watch && (x || y)) {
+            var now = performance.now();
             var step = Math.max(Math.abs(x), Math.abs(y));
             var rest = Math.max(Math.abs(state.sumX), Math.abs(state.sumY));
-            if (recent && !e.buttons && step >= 512 && rest <= Math.min(32, step * .02)) {
-              state.relock = { requested:false, until:performance.now() + 1500 };
-              if (window.abyssInputTrace) window.abyssInputTrace.event("lockJump", state);
-              try {
-                document.exitPointerLock();
-              } catch (error) {
-                state.finishRelock(false);
-              }
+            var reset = watch.first && step >= 512 && rest <= Math.min(32, step * .02);
+            var delayed = now - watch.last >= 100 && step >= 1024 &&
+              (Math.abs(x) > canvas.clientWidth || Math.abs(y) > canvas.clientHeight) &&
+              rest <= Math.min(512, step * .1);
+            if (now > watch.until || e.buttons) state.clickWatch = null;
+            else if (reset || delayed) {
+              state.startRelock(reset ? "lockJump" : "delayedJump");
               return;
+            } else {
+              watch.last = now;
+              watch.first = false;
             }
           }
           var shifted = state.lockX !== null && (state.lockX !== e.clientX || state.lockY !== e.clientY);

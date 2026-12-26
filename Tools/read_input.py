@@ -21,6 +21,7 @@ NAMES = {
     "canvasFocus": "Фокус полотна", "canvasBlur": "Полотно потеряло фокус",
     "idleX": "Самоповорот X", "idleY": "Самоповорот Y",
     "lockJump": "После ЛКМ отсечён скачок к началу захвата",
+    "delayedJump": "Отсечён запоздалый скачок после ЛКМ", "manualRelock": "Восстановление по R",
     "relocked": "Захват восстановлен", "relockFailed": "Восстановление прервано",
     "hoverOutside": "Прибор при мыши вне поля", "clickOffTarget": "Щелчок по полю мимо игры",
     "actionMissing": "Нет действия по прибору", "pressMissing": "Unity не получила нажатие",
@@ -97,16 +98,21 @@ def report(args):
     marks = [r for r in rows if r["type"] == "mark"]
     counts = Counter(t for r in rows for t in r.get("notes", []))
     print("Сеанс", session, stamp(rows[0]), "—", stamp(rows[-1]), "записей", len(rows))
+    locks = [r["lock"] for r in rows if r["type"] == "pointerlockchange"]
+    gains = sum(current and not previous for previous, current in zip([False] + locks, locks))
     print("Запросов захвата", sum(r["type"] == "request" for r in rows),
           "отказов", sum(r["type"] == "denied" for r in rows),
-          "событий успешного захвата", sum(r["type"] == "pointerlockchange" and r["lock"] for r in rows))
+          "переходов к захвату", gains)
     locked_steps = [r for r in rows if r["type"] == "frame" and r["lock"] and r["raw"][4] == 1]
     if locked_steps:
         step = max(locked_steps, key=lambda r: max(abs(n) for n in r["raw"][:2]))
         print("Наибольшее одиночное смещение при захвате", describe(step))
-    repairs = Counter(r["type"] for r in rows if r["type"] in ("lockJump", "relocked", "relockFailed"))
+    repairs = Counter(r["type"] for r in rows if r["type"] in
+                      ("lockJump", "delayedJump", "manualRelock", "relocked", "relockFailed"))
     if repairs:
-        print("Скачков после ЛКМ", repairs["lockJump"], "восстановлено", repairs["relocked"],
+        print("Скачков после ЛКМ", repairs["lockJump"] + repairs["delayedJump"],
+              "из них поздних", repairs["delayedJump"], "нажатий R", repairs["manualRelock"],
+              "восстановлено", repairs["relocked"],
               "прервано", repairs["relockFailed"])
     for mode, name in [(1, "Рубка"), (2, "Вода")]:
         idle = [r for r in rows if r["type"] == "frame" and r["mode"] == mode and
