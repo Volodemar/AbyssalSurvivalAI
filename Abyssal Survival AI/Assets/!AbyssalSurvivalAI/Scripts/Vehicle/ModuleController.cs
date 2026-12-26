@@ -72,15 +72,15 @@ public sealed class ModuleController : MonoBehaviour
 
     public void OpenPurchase(ModuleSlot slot)
     {
-        if (!IsInitialized || !player.IsSwimming || player.Shopping || slot == null || slot.IsPurchased)
+        if (!IsInitialized || !player.IsSwimming || player.Paused || player.Shopping || slot == null || slot.IsPurchased)
             return;
 
         current = slot;
-        current.SetHovered(false);
         player.SetShopping(true);
         interaction.enabled = false;
+        current.SetHovered(true);
         uiManager.Open(moduleWindow);
-        moduleWindow.Show(current.Definition, player.Survival.Coins >= current.Definition.Cost, false);
+        moduleWindow.Show(current.Definition, player.Survival, false);
     }
 
     public bool PurchaseCurrent()
@@ -93,7 +93,7 @@ public sealed class ModuleController : MonoBehaviour
         current.SetPurchased(true);
         ApplyEffects();
         player.SaveState();
-        moduleWindow.Show(current.Definition, false, true);
+        moduleWindow.Show(current.Definition, player.Survival, true);
         player.Feedback.Reward("Установлено   /   " + current.Definition.DisplayName);
         return true;
     }
@@ -102,6 +102,8 @@ public sealed class ModuleController : MonoBehaviour
     {
         if (player.Paused)
             return;
+        if (current)
+            current.SetHovered(false);
         current = null;
         uiManager.Open(gameWindow);
         player.SetShopping(false);

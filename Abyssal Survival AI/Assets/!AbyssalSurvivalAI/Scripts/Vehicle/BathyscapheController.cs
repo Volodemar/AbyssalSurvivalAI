@@ -20,8 +20,15 @@ public sealed class BathyscapheController : MonoBehaviour
     private float baseMaximumSpeed;
     private float baseTurnAcceleration;
     private float baseMaximumTurnSpeed;
-    private int leftMotorLevel;
-    private int rightMotorLevel;
+    private float leftPower;
+    private float rightPower;
+    private bool manualDepth;
+
+    public bool Piloted { get; set; }
+    public float Cruise { get; private set; }
+    public float TargetAltitude { get; private set; } = 6f;
+    public float Altitude { get; private set; }
+    public bool Following => !manualDepth;
     private bool isBraking;
     private bool hasVerticalModule;
     private float verticalInput;
@@ -29,8 +36,8 @@ public sealed class BathyscapheController : MonoBehaviour
     public bool IsInitialized { get; private set; }
     public Vector3 Velocity => body.linearVelocity;
     public float Yaw => body.rotation.eulerAngles.y;
-    public int LeftMotorLevel => leftMotorLevel;
-    public int RightMotorLevel => rightMotorLevel;
+    public float LeftPower => leftPower;
+    public float RightPower => rightPower;
     public bool IsBraking => isBraking;
     public float Acceleration => acceleration;
     public float MaximumSpeed => maximumSpeed;
@@ -47,8 +54,8 @@ public sealed class BathyscapheController : MonoBehaviour
         baseTurnAcceleration = turnAcceleration;
         baseMaximumTurnSpeed = maximumTurnSpeed;
         body.useGravity = false;
-        body.linearDamping = 1.2f;
-        body.angularDamping = 2.5f;
+        body.linearDamping = 0f;
+        body.angularDamping = 0f;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
         body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
 
@@ -59,8 +66,10 @@ public sealed class BathyscapheController : MonoBehaviour
             float safeY = FindSafeSpawnY(body.position, body.rotation.eulerAngles.y);
             if (body.position.y < safeY - 3f)
                 body.position = new Vector3(body.position.x, safeY, body.position.z);
-            leftMotorLevel = GameManager.Instance.GameData.LeftMotorLevel;
-            rightMotorLevel = GameManager.Instance.GameData.RightMotorLevel;
+            var data = GameManager.Instance.GameData;
+            SetCruise(data.Cruise);
+            TargetAltitude = data.Altitude;
+            manualDepth = data.ManualDepth;
         }
         else
         {
@@ -72,6 +81,7 @@ public sealed class BathyscapheController : MonoBehaviour
         body.linearVelocity = Vector3.zero;
         body.angularVelocity = Vector3.zero;
         isBraking = false;
+        Altitude = body.position.y - BedHeight(body.position, body.rotation.eulerAngles.y);
         IsInitialized = true;
         nextSaveTime = Time.time + autosaveInterval;
     }
@@ -99,46 +109,68 @@ public sealed class BathyscapheController : MonoBehaviour
         return Vector3.Distance(point, hull.ClosestPoint(point));
     }
 
-    private float FindSafeSpawnY(Vector3 center, float yaw)
+    private float FindSafeSpawnY(Vector3 center, float yaw) => BedHeight(center, yaw) + 6f;
+
+    private float BedHeight(Vector3 center, float yaw)
     {
         if (world == null)
             return center.y;
 
         float highest = world.SampleSurfaceHeight(center);
-        float extentX = hull.bounds.size.x * 0.5f;
-        float extentZ = hull.bounds.size.z * 0.5f;
+        Vector3 half = ((BoxCollider)hull).size * .5f;
+        Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
         for (int x = -1; x <= 1; x += 2)
         {
             for (int z = -1; z <= 1; z += 2)
             {
-                Vector3 offset = Quaternion.Euler(0f, yaw, 0f) * new Vector3(x * extentX, 0f, z * extentZ);
+                Vector3 offset = rotation * new Vector3(x * half.x, 0f, z * half.z);
                 highest = Mathf.Max(highest, world.SampleSurfaceHeight(center + offset));
             }
         }
-        return highest + 6f;
+        return highest;
     }
 
-    public void SetLeftMotorLevel(int level)
+    public void SetCruise(float power)
     {
-        leftMotorLevel = Mathf.Clamp(level, 0, 2);
-        isBraking = false;
-        SaveState();
+        Cruise = Mathf.Clamp01(power);
+        leftPower = rightPower = Cruise;
+        isBraking = Cruise <= 0f;
     }
 
-    public void SetRightMotorLevel(int level)
+    public void SetSteering(bool left, float power)
     {
-        rightMotorLevel = Mathf.Clamp(level, 0, 2);
+        leftPower = left ? Mathf.Clamp01(power) : Cruise;
+        rightPower = left ? Cruise : Mathf.Clamp01(power);
         isBraking = false;
+    }
+
+    public void ReleaseSteering()
+    {
+        SetCruise(Cruise);
+        if (body)
+            body.angularVelocity = Vector3.zero;
+    }
+
+    public void AdjustAltitude(int steps)
+    {
+        manualDepth = false;
+        TargetAltitude = Mathf.Clamp(TargetAltitude + steps, 4f, 16f);
         SaveState();
     }
 
     public void Stop()
     {
-        leftMotorLevel = 0;
-        rightMotorLevel = 0;
+        SetCruise(0f);
+        ReleaseSteering();
         verticalInput = 0f;
-        isBraking = true;
         SaveState();
+    }
+
+    public void EndExpedition()
+    {
+        IsInitialized = false;
+        Piloted = false;
+        Stop();
     }
 
     public void SetModuleState(bool hasSpeedModule, bool hasTurnModule)
@@ -153,12 +185,17 @@ public sealed class BathyscapheController : MonoBehaviour
     {
         hasVerticalModule = enabled;
         if (!enabled)
+        {
+            manualDepth = false;
             verticalInput = 0f;
+        }
     }
 
     public void SetVerticalInput(float value)
     {
         verticalInput = hasVerticalModule ? Mathf.Clamp(value, -1f, 1f) : 0f;
+        if (verticalInput != 0f)
+            manualDepth = true;
     }
 
     public void SaveState()
@@ -167,7 +204,7 @@ public sealed class BathyscapheController : MonoBehaviour
             return;
 
         GameManager.Instance.GameData.SetBathyscapheState(body.position, body.rotation.eulerAngles.y);
-        GameManager.Instance.GameData.SetMotorLevels(leftMotorLevel, rightMotorLevel);
+        GameManager.Instance.GameData.SetHelm(Cruise, TargetAltitude, manualDepth);
         GameManager.Instance.SaveService.Save();
         nextSaveTime = Time.time + autosaveInterval;
     }
@@ -185,42 +222,25 @@ public sealed class BathyscapheController : MonoBehaviour
 
         float uprightYaw = body.rotation.eulerAngles.y;
         body.rotation = Quaternion.Euler(0f, uprightYaw, 0f);
-        Vector3 stabilizedAngular = body.angularVelocity;
-        stabilizedAngular.x = 0f;
-        stabilizedAngular.z = 0f;
-        body.angularVelocity = stabilizedAngular;
-
-        float left = leftMotorLevel * 0.5f;
-        float right = rightMotorLevel * 0.5f;
-        float throttle = (left + right) * 0.5f;
-        float turn = throttle > 0f ? (right - left) * 0.5f : 0f;
-
-        body.AddForce(transform.forward * throttle * acceleration, ForceMode.Acceleration);
-        body.AddTorque(Vector3.up * turn * turnAcceleration, ForceMode.Acceleration);
-        body.AddForce(Vector3.up * verticalInput * verticalAcceleration, ForceMode.Acceleration);
+        float dt = Time.fixedDeltaTime;
+        float turn = leftPower - rightPower;
+        float spin = Mathf.MoveTowards(body.angularVelocity.y, turn * maximumTurnSpeed * Mathf.Deg2Rad,
+                                       turnAcceleration * dt);
+        body.angularVelocity = Vector3.up * spin;
 
         Vector3 velocity = body.linearVelocity;
-        Vector3 angularVelocity = body.angularVelocity;
-        if (isBraking)
-        {
-            float step = brakeAcceleration * Time.fixedDeltaTime;
-            velocity = Vector3.MoveTowards(velocity, Vector3.zero, step);
-            angularVelocity = Vector3.MoveTowards(angularVelocity, Vector3.zero, step);
-            isBraking = velocity != Vector3.zero || angularVelocity != Vector3.zero;
-        }
-
         Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
-        if (horizontal.magnitude > maximumSpeed)
-        {
-            horizontal = horizontal.normalized * maximumSpeed;
-            velocity.x = horizontal.x;
-            velocity.z = horizontal.z;
-        }
+        float speed = (leftPower + rightPower) * .5f * maximumSpeed;
+        horizontal = Vector3.MoveTowards(horizontal, transform.forward * speed,
+            (isBraking || speed < horizontal.magnitude ? brakeAcceleration : acceleration) * dt);
+        velocity.x = horizontal.x;
+        velocity.z = horizontal.z;
+        if (horizontal.sqrMagnitude < .0001f)
+            isBraking = false;
 
-        velocity.y = Mathf.Clamp(velocity.y, -maximumVerticalSpeed, maximumVerticalSpeed);
-        angularVelocity.y = Mathf.Clamp(angularVelocity.y, -maximumTurnSpeed * Mathf.Deg2Rad, maximumTurnSpeed * Mathf.Deg2Rad);
-        body.angularVelocity = angularVelocity;
-
+        Altitude = body.position.y - BedHeight(body.position, uprightYaw);
+        float climb = Piloted ? VerticalSpeed(Altitude) : 0f;
+        velocity.y = Mathf.MoveTowards(velocity.y, climb, verticalAcceleration * dt);
         if (body.position.y > surfaceCenterY)
         {
             body.position = new Vector3(body.position.x, surfaceCenterY, body.position.z);
@@ -228,6 +248,13 @@ public sealed class BathyscapheController : MonoBehaviour
         }
 
         body.linearVelocity = velocity;
+    }
+
+    private float VerticalSpeed(float clearance)
+    {
+        if (manualDepth)
+            return verticalInput * maximumVerticalSpeed;
+        return Mathf.Clamp((TargetAltitude - clearance) * .95f, -maximumVerticalSpeed, maximumVerticalSpeed);
     }
 
     private void OnEnable()

@@ -6,14 +6,28 @@ public sealed class UIWindowModule : UIWindow
 {
     [SerializeField] private ModuleController controller;
     [SerializeField] private TMP_Text titleText;
+    [SerializeField] private TMP_Text reserves;
+    private SurvivalController survival;
     [SerializeField] private TMP_Text descriptionText;
     [SerializeField] private TMP_Text costText;
     [SerializeField] private Button buyButton;
     [SerializeField] private Button closeButton;
     [SerializeField] private TMP_Text buyText;
 
-    public void Show(ModuleDefinition definition, bool canAfford, bool purchased)
+    private void Update()
     {
+        if (!survival)
+            return;
+        reserves.SetText("МОНТАЖ     /     O2  {0}%      СЫТОСТЬ  {1}%", Mathf.Ceil(survival.Oxygen),
+                         Mathf.Ceil(survival.Hunger));
+        reserves.color = survival.Oxygen <= 22f || survival.Hunger <= 20f ?
+            new Color(1f, .43f, .31f) : new Color(.46f, .96f, .84f);
+    }
+
+    public void Show(ModuleDefinition definition, SurvivalController life, bool purchased)
+    {
+        survival = life;
+        bool canAfford = life.Coins >= definition.Cost;
         closeButton.interactable = true;
         titleText.text = definition.DisplayName;
         descriptionText.text = definition.Description;

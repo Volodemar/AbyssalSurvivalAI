@@ -5713,7 +5713,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SurvivalController
   maximumOxygen: 100
   oxygenDrainPerSecond: 1
-  oxygenRefillPerSecond: 20
+  refillSeconds: 30
   biomassPerFood: 3
   hungerPerFood: 35
   maximumHunger: 100
@@ -6077,17 +6077,6 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 2562699165401185151, guid: e9c36c4ac636b2ffdad47250506ff682, type: 3}
   m_PrefabInstance: {fileID: 1839788580}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1839788584 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 4723576693887956049, guid: e9c36c4ac636b2ffdad47250506ff682, type: 3}
-  m_PrefabInstance: {fileID: 1839788580}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!114 &1839788585 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 611643185040868182, guid: e9c36c4ac636b2ffdad47250506ff682, type: 3}
@@ -11188,10 +11177,6 @@ PrefabInstance:
       propertyPath: player
       value: 
       objectReference: {fileID: 1582802929}
-    - target: {fileID: 8471733452064571557, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
-      propertyPath: statusText
-      value: 
-      objectReference: {fileID: 1839788584}
     - target: {fileID: 8937827150437213532, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
       propertyPath: player
       value: 
@@ -11226,12 +11211,6 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2162676089973736163, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7027331048096941518}
-    - targetCorrespondingSourceObject: {fileID: 8323554284187008477, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
-    - targetCorrespondingSourceObject: {fileID: 6609935583821959735, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 9014639428118276638, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
@@ -11287,6 +11266,66 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 2037730469786289920, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 4208689075774799812, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 4703631329825417686, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5894637081759565478, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6743158640585485043, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 3653069440609774361, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5517145748077437444, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2871358933581620542, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 292610886191216576, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8664495850176577494, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6087092477611387934, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8323554284187008477, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6609935583821959735, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5777665699575223061, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2426207951680967225, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6797130965520627835, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1293052025280143041, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8720454059665504034, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1265557342719962487, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 9065499149657865249, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6614210864959405409, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}

@@ -23,6 +23,12 @@ public sealed class SaveService
         return HasSave && gameData.TryLoad(PlayerPrefs.GetString(SaveKey));
     }
 
+    public void EndExpedition()
+    {
+        gameData.Current.ended = true;
+        Save();
+    }
+
     public void Save()
     {
         PlayerPrefs.SetString(SaveKey, gameData.ToJson());

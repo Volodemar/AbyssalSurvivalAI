@@ -1,6 +1,6 @@
 # ARCHITECTURE_GRAPH
 
-> Сгенерировано: 2026-12-26T16:53:05
+> Сгенерировано: 2026-12-26T18:25:29
 > Скрипт: script_graph.py v1.0.0
 > Проект — Abyssal Survival AI
 
@@ -19,18 +19,18 @@
 - Префабов с пользовательскими скриптами: **29** из 38
 - Полей `[Inject]`: **0**
 - Синглтонов (`static Instance`): **1**
-- Шейдеров: **25** (19 .shader, 2 .hlsl, 0 .compute, 4 .shadergraph)
+- Шейдеров: **28** (22 .shader, 2 .hlsl, 0 .compute, 4 .shadergraph)
 
 ## Структура проекта
 
 Подсчёт файлов по top-level папкам `Assets/`. Колонки: cs, shader+hlsl, prefab, unity, asset, mat, всего.
 
-- `Assets/!AbyssalSurvivalAI/` — cs:39 sh:6 prefab:38 unity:3 asset:19 mat:31 всего:136
-  - `Assets/!AbyssalSurvivalAI/Materials/` — cs:0 sh:0 prefab:0 unity:0 asset:0 mat:30 всего:30
+- `Assets/!AbyssalSurvivalAI/` — cs:39 sh:9 prefab:38 unity:3 asset:19 mat:34 всего:142
+  - `Assets/!AbyssalSurvivalAI/Materials/` — cs:0 sh:0 prefab:0 unity:0 asset:0 mat:33 всего:33
   - `Assets/!AbyssalSurvivalAI/Prefabs/` — cs:0 sh:0 prefab:38 unity:0 asset:0 mat:0 всего:38
   - `Assets/!AbyssalSurvivalAI/Scripts/` — cs:35 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:35
   - `Assets/!AbyssalSurvivalAI/Settings/` — cs:0 sh:0 prefab:0 unity:0 asset:19 mat:1 всего:20
-  - `Assets/!AbyssalSurvivalAI/Shaders/` — cs:0 sh:6 prefab:0 unity:0 asset:0 mat:0 всего:6
+  - `Assets/!AbyssalSurvivalAI/Shaders/` — cs:0 sh:9 prefab:0 unity:0 asset:0 mat:0 всего:9
 - `Assets/Readme.asset/` — cs:0 sh:0 prefab:0 unity:0 asset:1 mat:0 всего:1
 - `Assets/Scenes/` — cs:0 sh:0 prefab:0 unity:1 asset:0 mat:0 всего:1
 - `Assets/Settings/` — cs:0 sh:0 prefab:0 unity:0 asset:7 mat:0 всего:7
@@ -39,12 +39,15 @@
 
 ## Шейдеры
 
-### `Assets/!AbyssalSurvivalAI/Shaders/` (6)
+### `Assets/!AbyssalSurvivalAI/Shaders/` (9)
 - `Assets/!AbyssalSurvivalAI/Shaders/Ocean.hlsl`
+- `Assets/!AbyssalSurvivalAI/Shaders/OvenWindow.shader`
+- `Assets/!AbyssalSurvivalAI/Shaders/Preview.shader`
 - `Assets/!AbyssalSurvivalAI/Shaders/Reef.shader`
 - `Assets/!AbyssalSurvivalAI/Shaders/SafeField.shader`
 - `Assets/!AbyssalSurvivalAI/Shaders/Seafloor.shader`
 - `Assets/!AbyssalSurvivalAI/Shaders/Steel.shader`
+- `Assets/!AbyssalSurvivalAI/Shaders/Viewport.shader`
 - `Assets/!AbyssalSurvivalAI/Shaders/WaterColumn.shader`
 
 ### `Assets/TextMesh Pro/Shaders/` (19)
@@ -225,3 +228,4 @@ Editor/Tests папки исключены.
 ## Большие файлы (> 500 строк)
 
 - `Assets/!AbyssalSurvivalAI/Scripts/World/WorldContentGenerator.cs` — 552 строк (главный класс: WorldContentGenerator)
+- `Assets/!AbyssalSurvivalAI/Editor/AbyssalChecks.cs` — 541 строк (главный класс: AbyssalChecks)

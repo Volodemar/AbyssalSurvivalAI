@@ -21,6 +21,7 @@ public sealed class PlayerController : MonoBehaviour
     [SerializeField] private float safeRadius = 14f;
 
     private int resumeFrame = -1;
+    public bool GameOver => survival.Ended;
     public bool Paused { get; private set; }
     public bool InputBlocked => Paused || Time.frameCount == resumeFrame;
     public float SafeMargin => safeRadius - Vector3.Distance(Hull.position, swimmer.transform.position);
@@ -47,8 +48,13 @@ public sealed class PlayerController : MonoBehaviour
     {
         if (!InDanger || Time.time < protectedUntil)
             return false;
+        if (predator)
+        {
+            survival.SharkBite();
+            return true;
+        }
         protectedUntil = Time.time + 3f;
-        feedback.Alert((predator ? "Укус акулы" : "Шипы крылатки") + "   -" + loss + " O2");
+        feedback.Alert("Шипы крылатки   -" + loss + " O2");
         survival.ConsumeOxygen(loss);
         SaveState();
         return true;
@@ -58,12 +64,12 @@ public sealed class PlayerController : MonoBehaviour
     {
         Shopping = value;
         swimmer.enabled = !value;
-        DivePointer.SetMode(IsSwimming, value || Paused);
+        DivePointer.SetMode(IsSwimming, value || Paused || GameOver);
     }
 
     public bool UseGalley(bool cook)
     {
-        if (!IsInitialized || IsSwimming || !(cook ? survival.TryCookFood() : survival.TryEatFood()))
+        if (!IsInitialized || Paused || IsSwimming || !(cook ? survival.TryCookFood() : survival.TryEatFood()))
             return false;
         SaveState();
         feedback.Reward(cook ? "Приготовлено   +1 еда" : "Сытость восстановлена");
@@ -87,7 +93,7 @@ public sealed class PlayerController : MonoBehaviour
 
         swimmer.Initialize(survival);
         survival.Initialize();
-        survival.OxygenDepleted += OnOxygenDepleted;
+        survival.Died += OnDeath;
         world.Recentered += OnWorldRecentered;
         bool restoreSwimming = GameManager.Instance != null && GameManager.Instance.GameData.HasPlayerState && GameManager.Instance.GameData.IsSwimming;
         if (restoreSwimming)
@@ -104,7 +110,7 @@ public sealed class PlayerController : MonoBehaviour
 
     public void ExitBathyscaphe()
     {
-        if (!IsInitialized || IsSwimming)
+        if (!IsInitialized || Paused || IsSwimming)
             return;
 
         Vector3 exitPosition = Hull.position;
@@ -136,7 +142,7 @@ public sealed class PlayerController : MonoBehaviour
 
     public bool TryReturnToCockpit()
     {
-        if (!CanReturn || Shopping)
+        if (!CanReturn || Shopping || Paused)
             return false;
 
         ReturnToCockpit();
@@ -145,7 +151,7 @@ public sealed class PlayerController : MonoBehaviour
 
     public void SaveState()
     {
-        if (!IsInitialized || GameManager.Instance == null)
+        if (!IsInitialized || GameOver || GameManager.Instance == null)
             return;
 
         GameManager.Instance.GameData.SetPlayerState(IsSwimming, swimmer.transform.position, swimmer.Yaw, swimmer.Pitch, survival.Oxygen);
@@ -157,9 +163,11 @@ public sealed class PlayerController : MonoBehaviour
     private void ApplyMode(bool swimming)
     {
         IsSwimming = swimming;
+        bathyscaphe.Piloted = !swimming;
         if (swimming)
             bathyscaphe.Stop();
 
+        cockpit.SetOccupant(!swimming);
         cockpit.enabled = !swimming;
         warningUntil = 0f;
         cockpitCamera.gameObject.SetActive(!swimming);
@@ -179,14 +187,21 @@ public sealed class PlayerController : MonoBehaviour
         SaveState();
     }
 
-    private void OnOxygenDepleted()
+    private void OnDeath(string reason)
     {
-        if (!IsSwimming)
-            return;
         if (Shopping)
             modules.ClosePurchase();
-        ReturnToCockpit();
-        feedback.Alert("Кислород исчерпан   /   Аварийный возврат");
+        bathyscaphe.EndExpedition();
+        if (GameManager.Instance)
+            GameManager.Instance.SaveService.EndExpedition();
+        Pause();
+        pauseWindow.ShowLoss(reason);
+    }
+
+    public void Restart()
+    {
+        if (GameOver && GameManager.Instance)
+            GameManager.Instance.StartNewGame();
     }
 
     private void OnWorldRecentered(Vector3 localShift)
@@ -233,7 +248,7 @@ public sealed class PlayerController : MonoBehaviour
 
     public void Resume()
     {
-        if (!Paused)
+        if (!Paused || GameOver)
             return;
         resumeFrame = Time.frameCount;
         pauseWindow.Close();
@@ -248,8 +263,11 @@ public sealed class PlayerController : MonoBehaviour
     {
         if (!Paused || !GameManager.Instance)
             return;
-        bathyscaphe.SaveState();
-        SaveState();
+        if (!GameOver)
+        {
+            bathyscaphe.SaveState();
+            SaveState();
+        }
         GameManager.Instance.ReturnToMenu();
     }
 
@@ -262,7 +280,7 @@ public sealed class PlayerController : MonoBehaviour
         }
         DivePointer.SetMode(false, true);
         if (survival != null)
-            survival.OxygenDepleted -= OnOxygenDepleted;
+            survival.Died -= OnDeath;
         if (world != null)
             world.Recentered -= OnWorldRecentered;
         SaveState();

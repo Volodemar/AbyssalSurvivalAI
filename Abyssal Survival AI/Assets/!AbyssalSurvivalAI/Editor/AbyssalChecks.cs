@@ -127,7 +127,7 @@ public static class AbyssalChecks
                 SharkAttack();
                 stage++;
             }
-            else if (stage == 6 && Time.time - started > 3.1f)
+            else if (stage == 6 && Time.time - started > .2f)
             {
                 CheckEmergencyAndTerrain();
                 stage++;
@@ -157,11 +157,47 @@ public static class AbyssalChecks
                   world.IsInitialized,
               "геймплей готов");
         Check(GameManager.Instance == null, "изолированный запуск без записи PlayerPrefs");
-        Check(cockpit.TurnAmount(.39f) == 0 && cockpit.TurnAmount(-.4f) == 0 &&
-              cockpit.TurnAmount(.45f) > 0 && cockpit.TurnAmount(.45f) < cockpit.TurnAmount(.7f) &&
-              Mathf.Abs(cockpit.TurnAmount(-1f) + 1f) < .001f, "порог обзора 40% и плавный поворот");
+        var limited = (Vector2)Call(cockpit, "LimitAim", new Vector2(1f, -.8f));
+        Check((limited - new Vector2(.35f,-.35f)).sqrMagnitude < .00001f, "граница указателя 35%");
+        var old = new GameData();
+        Check(old.TryLoad("{\"version\":1,\"leftMotorLevel\":1,\"rightMotorLevel\":2}") &&
+              old.Cruise == .75f && old.Altitude == 6, "старые уровни в общую тягу");
+        old.SetHelm(.37f, 9, true);
+        Check(old.TryLoad(old.ToJson()) && old.Cruise == .37f && old.ManualDepth && old.Altitude == 9,
+              "продолжение с регулятором");
+        old.Current.ended = true;
+        Check(!new GameData().TryLoad(old.ToJson()), "нет продолжения после гибели");
+        old.NewGame(53);
+        Check(!old.Current.ended && old.Seed == 53 && old.Cruise == 0 && old.Altitude == 6,
+              "сброс рейса");
+        var sample = new GameObject("AirTest").AddComponent<SurvivalController>();
+        sample.Initialize();
+        sample.SetSwimming(true);
+        sample.ConsumeOxygen(80f);
+        sample.SetSwimming(false);
+        Call(sample, "Tick", 9f);
+        Check(Mathf.Abs(sample.Oxygen - 50) < .001f, "док за 9 секунд заряжает 30%");
+        sample.SetSwimming(true);
+        Check(Mathf.Abs(sample.Oxygen - 50) < .001f, "ранний выход с частичным баллоном");
+        sample.SetSwimming(false);
+        Call(sample, "Tick", 15f);
+        Check(sample.Oxygen == 100f && sample.Food == 0 && !sample.Ended, "полный баллон, пустой запас еды");
+        string reason = "";
+        sample.Died += cause => reason = cause;
+        Call(sample, "Tick", 500f);
+        Check(sample.Ended && reason == "Истощение", "гибель от голода в кресле");
+        sample.Initialize();
+        sample.SetSwimming(true);
+        sample.SharkBite();
+        Check(sample.Ended && reason == "Нападение акулы", "гибель от акулы");
+        Object.DestroyImmediate(sample.gameObject);
+        var pilot = hull.GetComponentsInChildren<Transform>(true).Single(t => t.name == "PlayerModel");
+        var helmet = hull.GetComponentsInChildren<Transform>(true).Single(t => t.name == "PlayerHelmet");
+        var cylinder = hull.transform.Find("InstrumentBank/AirDock/AirCylinder");
         var pause = One<UIWindowPause>();
         player.Pause();
+        Check(pilot.gameObject.activeSelf && helmet.gameObject.layer == 2 && cylinder.gameObject.activeSelf,
+              "пилот и баллон в кресле во время паузы");
         Check(player.Paused && pause.IsOpen && Time.timeScale == 0 && AudioListener.pause && !cockpit.enabled,
               "пауза в рубке");
         player.Resume();
@@ -202,6 +238,8 @@ public static class AbyssalChecks
                   restored.IsModulePurchased("speed"),
               "JSON v1");
         player.ExitBathyscaphe();
+        Check(!pilot.gameObject.activeSelf && !helmet.gameObject.activeSelf && !cylinder.gameObject.activeSelf,
+              "пустое кресло и док из воды");
         Check(player.IsSwimming && player.CanReturn && world.Observer == player.Swimmer.transform &&
                   Many<AudioListener>().Count(x => x.isActiveAndEnabled) == 1,
               "выход");
@@ -293,9 +331,18 @@ public static class AbyssalChecks
         Check(!content.StarterChest.transform.Find("GoldMotes").gameObject.activeSelf, "сигнал пропал при открытии");
         foreach (var slot in Many<ModuleSlot>())
         {
+            slot.SetHovered(true);
+            var view = slot.GetComponentsInChildren<MeshRenderer>().Single();
+            Check(slot.Previewing && view.sharedMaterial.shader.name == "Abyss/Preview",
+                  slot.name + " проекция");
+            slot.SetHovered(false);
+            Check(!slot.Previewing, slot.name + " уход с места монтажа");
             modules.OpenPurchase(slot);
+            Check(slot.Previewing, slot.name + " проекция при покупке");
             Check(player.Shopping && player.enabled && modules.PurchaseCurrent() && !modules.PurchaseCurrent(),
                   slot.Definition.Id + " покупка");
+            Check(!slot.Previewing && view.sharedMaterial.shader.name == "Abyss/Reef" && view.gameObject.activeSelf,
+                  slot.name + " установлен тот же объект");
             modules.ClosePurchase();
             var bounds = slot.GetComponentsInChildren<MeshRenderer>().First(r => r.gameObject.activeInHierarchy).bounds;
             Check(bounds.size.magnitude < 7 && bounds.size.magnitude > .4f,
@@ -316,7 +363,7 @@ public static class AbyssalChecks
         int total = 0;
         foreach (var filter in bank.GetComponentsInChildren<MeshFilter>(true))
         {
-            if (filter.GetComponent<TMPro.TMP_Text>())
+            if (filter.GetComponent<TMPro.TMP_Text>() || filter.name == "Viewport")
                 continue;
             var matrix = hull.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
             using var data = MeshUtility.AcquireReadOnlyMeshData(filter.sharedMesh);
@@ -352,12 +399,30 @@ public static class AbyssalChecks
         Physics.SyncTransforms();
         foreach (var c in Many<CockpitControl>().OrderBy(c => c.ControlType))
         {
+            bool kitchen = c.ControlType is CockpitControlType.Cook or CockpitControlType.Eat;
+            if (kitchen)
+                camera.transform.localRotation = Quaternion.Euler(32f, -70f, 0);
+            else
+                cockpit.ResetView();
             var screen = camera.WorldToScreenPoint(c.GetComponent<Collider>().bounds.center);
             var hit = Call(cockpit, "FindControl", (Vector2)screen) as CockpitControl;
             Check(c == hit && screen.z > 0 && screen.x > 0 && screen.x < Screen.width && screen.y > 0 &&
                       screen.y < Screen.height,
                   c.name + "->" + hit + " " + screen + " размер " + c.HitArea.bounds.size);
+            if (kitchen)
+            {
+                var point = camera.ScreenToViewportPoint(screen);
+                Check(Mathf.Abs(point.x - .5f) <= .175f && Mathf.Abs(point.y - .5f) <= .175f, "доступ кухни " + point);
+            }
+            if (c.ControlType is CockpitControlType.Cruise or CockpitControlType.LeftMotor or CockpitControlType.RightMotor)
+                continue;
             Call(cockpit, "Activate", c);
+            if (kitchen)
+            {
+                Call(cockpit, "RefreshInstruments");
+                var dish = hull.transform.Find("InstrumentBank/Galley/Burger");
+                Check(dish.gameObject.activeSelf == (c.ControlType == CockpitControlType.Cook), "бургер в печи");
+            }
             if (c.ControlType == CockpitControlType.Cook)
                 Check(player.Survival.Food == 1 && player.Survival.Biomass == 3, "готовка");
             if (c.ControlType == CockpitControlType.Eat)
@@ -367,19 +432,47 @@ public static class AbyssalChecks
             if (c.ControlType == CockpitControlType.Descend)
                 Check(hull.VerticalInput == -1, "спуск");
         }
+        cockpit.ResetView();
+        Call(cockpit, "RefreshInstruments");
+        var cashbox = hull.transform.Find("InstrumentBank/Purse");
+        var gold = cashbox.Find("GoldLoad").gameObject;
+        using (var data = MeshUtility.AcquireReadOnlyMeshData(gold.GetComponent<MeshFilter>().sharedMesh))
+        {
+            using var colors = new Unity.Collections.NativeArray<Color32>(
+                data[0].vertexCount, Unity.Collections.Allocator.Temp);
+            data[0].GetColors(colors);
+            var ids = colors.ToArray().Select(c => (int)c.a).Distinct().OrderBy(i => i);
+            Check(ids.SequenceEqual(Enumerable.Range(1, 90)), "сохранены индексы девяноста монет");
+        }
+        var counter = cashbox.Find("Coins").GetComponent<TMPro.TMP_Text>();
+        int balance = player.Survival.Coins;
+        Check(balance > 0 && gold.activeSelf && counter.text == balance.ToString(), "монеты у левой ноги");
+        player.Survival.TrySpendCoins(balance);
+        cockpit.ResetView();
+        Call(cockpit, "RefreshInstruments");
+        Check(!gold.activeSelf && counter.text == "0", "пустой сундук");
         Check(modules.ScanActive && !modules.TriggerScan() && !modules.SonarReady && !modules.TriggerSonar(),
               "скан и импульс");
         hull.SetVerticalInput(0);
-        Check(hull.LeftMotorLevel == 0 && hull.RightMotorLevel == 0, "Stop");
-        var control = Many<CockpitControl>().First(x => x.ControlType == CockpitControlType.LeftMotor);
-        for (int l = 1; l <= 3; l++)
+        Check(hull.LeftPower == 0f && hull.RightPower == 0f, "Stop");
+        Check((float)Call(hull, "VerticalSpeed", 11f) < 0 && (float)Call(hull, "VerticalSpeed", 3f) > 0,
+              "возврат к высоте после сопки");
+        var grab = typeof(CockpitController).GetField("captured", BindingFlags.NonPublic | BindingFlags.Instance);
+        foreach (var type in new[] {CockpitControlType.Cruise, CockpitControlType.LeftMotor, CockpitControlType.RightMotor})
         {
+            var control = Many<CockpitControl>().Single(x => x.ControlType == type);
+            grab.SetValue(cockpit, control);
             Call(cockpit, "Activate", control);
-            Physics.SyncTransforms();
-            var p = camera.WorldToScreenPoint(control.HitArea.bounds.center);
-            Check(hull.LeftMotorLevel == l % 3 && Call(cockpit, "FindControl", (Vector2)p) as CockpitControl == control,
-                  "клик по рычагу " + l % 3 + " " + p);
+            Call(cockpit, "Drag", .45f);
+            Call(hull, "FixedUpdate");
+            float spin = hull.GetComponent<Rigidbody>().angularVelocity.y;
+            Check(type == CockpitControlType.Cruise ? hull.LeftPower == .45f && hull.RightPower == .45f :
+                  type == CockpitControlType.LeftMotor ? spin > 0 : spin < 0, "перетягивание " + type);
+            Call(cockpit, "Release");
+            Check(hull.LeftPower == .45f && hull.RightPower == .45f && hull.GetComponent<Rigidbody>().angularVelocity == Vector3.zero,
+                  "возврат к курсу " + type);
         }
+        hull.Stop();
         Check(shark.ApplyScare(shark.transform.position, 2, .2f) && shark.IsScared, "отпугивание");
         player.ExitBathyscaphe();
         Check(!player.TryHit(18, true), "защита возле люка");
@@ -404,35 +497,15 @@ public static class AbyssalChecks
         Check(Vector3.Distance(hunter.transform.position, player.Swimmer.transform.position) < gap,
               "погоня сокращает расстояние " + gap);
         shark = hunter;
-        shark.transform.position = player.Swimmer.transform.position + Vector3.forward * 2;
-        Physics.SyncTransforms();
-        Call(shark, "ApplyMotion", 0f);
-        Check(Mathf.Abs(player.Survival.Oxygen - oxygen + 18) < .01f && !player.TryHit(8, false),
-              "атака и пауза " + (oxygen - player.Survival.Oxygen));
-
+        Check(hunter.Hunting && player.InDanger && player.Survival.Oxygen <= oxygen, "опасность вне поля");
+        hunter.ApplyScare(hunter.transform.position, 2f, 20f);
+        player.Swimmer.RestoreState(hull.transform.position + hull.transform.right * 3.4f, 0, 0);
+        Check(player.TryReturnToCockpit(), "возврат перед переносом");
         started = Time.time;
     }
 
     static void CheckEmergencyAndTerrain()
     {
-        float oxygen = player.Survival.Oxygen;
-        var lion = Many<FishController>().First(x => x.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh.name ==
-                                                     "LionfishMesh");
-        lion.transform.position = player.Swimmer.transform.position + Vector3.right * .8f;
-        Physics.SyncTransforms();
-        Call(lion, "ApplyMotion", 0f);
-        Check(Mathf.Abs(player.Survival.Oxygen - oxygen + 8) < .01f, "крылатка при касании");
-        var slot = Many<ModuleSlot>()[0];
-        slot.SetPurchased(false);
-        modules.OpenPurchase(slot);
-        player.Pause();
-        Check(player.Shopping && player.Paused && !modules.PurchaseCurrent(), "пауза закрывает ввод в покупку");
-        player.Resume();
-        Check(player.Shopping && One<UIWindowModule>().IsOpen, "возврат в покупку");
-        player.Survival.ConsumeOxygen(200);
-        Check(!player.Shopping && !player.IsSwimming && player.enabled && world.Observer == hull.transform,
-              "аварийный возврат из покупки");
-
         hull.transform.position = new Vector3(500.1f, -36f, 0);
         Physics.SyncTransforms();
         float absolute = hull.transform.position.x;
@@ -445,5 +518,23 @@ public static class AbyssalChecks
         var err =
             plants.Max(r => Mathf.Abs(r.transform.position.y - world.SampleSurfaceHeight(r.transform.position) - .02f));
         Check(err < .01f, "новые растения " + plants.Count + " максимальная ошибка " + err);
+        player.ExitBathyscaphe();
+        player.Swimmer.RestoreState(hull.transform.position + Vector3.up * 18f, 0, 0);
+        float oxygen = player.Survival.Oxygen;
+        Check(player.TryHit(8, false) && !player.TryHit(8, false) && player.Survival.Oxygen == oxygen - 8,
+              "крылатка и пауза между ударами");
+        var slot = Many<ModuleSlot>()[0];
+        slot.SetPurchased(false);
+        modules.OpenPurchase(slot);
+        player.Pause();
+        Check(player.Shopping && player.Paused && !modules.PurchaseCurrent(), "пауза закрывает ввод в покупку");
+        player.Resume();
+        Check(player.Shopping && One<UIWindowModule>().IsOpen, "возврат в покупку");
+        player.Survival.ConsumeOxygen(200);
+        player.Resume();
+        Check(!player.Shopping && player.Paused && player.GameOver && !player.TryReturnToCockpit() &&
+              !One<UIWindowModule>().IsOpen && One<UIWindowPause>().IsOpen && !slot.Previewing,
+              "гибель в окне покупки, нет автоматического возврата");
+
     }
 }

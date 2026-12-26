@@ -15,6 +15,11 @@ public sealed class SaveGameData
     public float bathyscapheYaw;
     public int leftMotorLevel;
     public int rightMotorLevel;
+    public bool hasHelmSettings;
+    public float cruise;
+    public float altitude;
+    public bool manualDepth;
+    public bool ended;
     public bool hasPlayerState;
     public bool isSwimming;
     public float swimmerX;

@@ -18,11 +18,11 @@ mergeInto(LibraryManager.library, {
       document.addEventListener("pointerlockerror", function() { state.pending = false; });
       document.addEventListener("pointerlockchange", function() {
         var locked = document.pointerLockElement === canvas;
-        if (state.locked && !locked && state.mode === 2) state.pause = true;
+        if (state.locked && !locked && state.mode !== 0) state.pause = true;
         state.locked = locked;
         state.pending = false;
         state.x = state.y = 0;
-        if (locked && state.mode !== 2 && !state.fromTab) document.exitPointerLock();
+        if (locked && state.mode === 0) document.exitPointerLock();
       });
       window.addEventListener("keydown", function(e) {
         if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -36,7 +36,7 @@ mergeInto(LibraryManager.library, {
         if (e.code === "Escape" && state.mode !== 0) state.pause = true;
       }, true);
       canvas.addEventListener("pointerdown", function(e) {
-        if (state.mode !== 2 || state.locked || e.pointerType !== "mouse") return;
+        if (state.mode === 0 || state.locked || e.pointerType !== "mouse") return;
         if (canvas.setPointerCapture && e.isTrusted) {
           try {
             canvas.setPointerCapture(e.pointerId);
@@ -49,40 +49,38 @@ mergeInto(LibraryManager.library, {
       });
       canvas.addEventListener("lostpointercapture", function() { state.pointer = null; });
       canvas.addEventListener("mouseleave", function(e) {
-        if (state.mode !== 1 || state.fromTab || !document.hasFocus()) return;
+        if (state.mode !== 1 || state.fromTab || state.locked || !document.hasFocus()) return;
         var rect = canvas.getBoundingClientRect();
         var dx = (e.clientX - rect.left) * 2 / rect.width - 1;
         var dy = 1 - (e.clientY - rect.top) * 2 / rect.height;
         var extent = Math.max(Math.abs(dx), Math.abs(dy));
         if (extent > 0) {
-          state.x = dx / extent;
-          state.y = dy / extent;
+          state.edgeX = dx / extent;
+          state.edgeY = dy / extent;
           state.edge = true;
         }
       });
       canvas.addEventListener("mouseenter", function() { state.edge = false; });
       document.addEventListener("mousemove", function(e) {
-        if (state.mode !== 2 || (!state.locked && (e.buttons & 2))) return;
+        if (state.mode === 0 || (!state.locked && (e.buttons & 2))) return;
         state.x += e.movementX || 0;
         state.y -= e.movementY || 0;
       });
       window.addEventListener("blur", function() {
         state.edge = false;
         state.x = state.y = 0;
-        if (state.mode === 2) state.pause = true;
+        if (state.mode !== 0) state.pause = true;
       });
     }
+    if (state.pointer !== null && canvas.hasPointerCapture(state.pointer))
+      canvas.releasePointerCapture(state.pointer);
     state.mode = mode;
     state.x = state.y = 0;
     state.edge = state.pause = false;
-    canvas.classList.toggle("diving", mode === 2);
-    if (mode === 2) {
-      if (!state.fromTab) state.request();
-    } else {
-      if (state.pointer !== null && canvas.hasPointerCapture(state.pointer))
-        canvas.releasePointerCapture(state.pointer);
-      if (document.pointerLockElement === canvas) document.exitPointerLock();
-    }
+    canvas.classList.toggle("piloting", mode !== 0);
+    if (mode !== 0) {
+      if (!state.fromTab && document.hasFocus()) state.request();
+    } else if (document.pointerLockElement === canvas) document.exitPointerLock();
     state.fromTab = false;
   },
   AbyssInput: function(axis) {
@@ -91,9 +89,11 @@ mergeInto(LibraryManager.library, {
     if (axis === 0) return state.locked ? 1 : 0;
     if (axis === 1) return state.pause ? 1 : 0;
     if (axis === 4) return state.edge ? 1 : 0;
+    if (axis === 5) return state.edgeX;
+    if (axis === 6) return state.edgeY;
     var name = axis === 2 ? "x" : "y";
     var amount = state[name];
-    if (state.mode === 2) state[name] = 0;
+    state[name] = 0;
     return amount;
   }
 });

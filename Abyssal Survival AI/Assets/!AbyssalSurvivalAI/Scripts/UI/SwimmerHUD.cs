@@ -19,7 +19,7 @@ public sealed class SwimmerHUD : MonoBehaviour
     [SerializeField] private TMP_Text protection;
     [SerializeField] private TMP_Text modeText;
     [SerializeField] private TMP_Text hint;
-    [SerializeField] private GameObject helmHint;
+    [SerializeField] private RectTransform helmPointer;
     [SerializeField] private GameObject reticle;
     [SerializeField] private RectTransform marker;
     [SerializeField] private RectTransform pointer;
@@ -33,13 +33,29 @@ public sealed class SwimmerHUD : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!player.IsInitialized || !modules.IsInitialized || player.Paused)
+        if (!player.IsInitialized || !modules.IsInitialized)
             return;
+        if (player.Paused)
+        {
+            helmPointer.gameObject.SetActive(false);
+            if (player.GameOver)
+            {
+                gameObject.SetActive(false);
+            }
+            return;
+        }
         var life = player.Survival;
         bool swimming = player.IsSwimming;
-        bool critical = swimming && life.Oxygen <= 22f;
+        bool critical = swimming && (life.Oxygen <= 22f || life.Hunger <= 20f);
         bool hovering = interaction.CurrentTarget || interaction.CurrentModule;
-        helmHint.SetActive(!swimming);
+        cargo.transform.parent.gameObject.SetActive(swimming);
+        oxygenText.transform.parent.gameObject.SetActive(swimming);
+        helmPointer.gameObject.SetActive(!swimming);
+        if (!swimming)
+        {
+            helmPointer.position = cockpit.Pointer;
+            helmPointer.localScale = Vector3.one * (cockpit.Engaged ? .7f : 1f);
+        }
         reticle.SetActive(swimming);
         oxygen.fillAmount = life.Oxygen / life.MaximumOxygen;
         oxygen.color = oxygenText.color = critical ? danger : safe;
@@ -68,9 +84,9 @@ public sealed class SwimmerHUD : MonoBehaviour
         }
         modeText.text = !swimming ? "[TAB]   Выйти в воду" :
             player.CanReturn ? "[TAB]   В кабину" : life.Boosting ? "Ускорение   /   O2 ×2" :
-            life.Hunger <= 0f ? "Голод   /   Нет ускорения" : "[SHIFT]   Ускориться";
+            "[SHIFT]   Ускориться";
 
-        string tip = swimming ? "WASD   Плыть      Пробел / Ctrl   Глубина" : "ЛКМ   Приборы      ПКМ   Взгляд вперёд";
+        string tip = swimming ? "WASD   Плыть      Пробел / Ctrl   Глубина" : "Кухня слева     Баллон справа     ПКМ   Центр";
         if (swimming && player.Content.StarterChest && !player.Content.StarterChest.IsCollected &&
             Vector3.Distance(player.Content.StarterChest.transform.position, player.Swimmer.transform.position) < 16f)
             tip = "[W]   К сундуку      [E]   Открыть вблизи";
@@ -87,9 +103,9 @@ public sealed class SwimmerHUD : MonoBehaviour
         {
             alarm = critical || player.SharkNearby;
             if (critical)
-                notice = "Мало кислорода   /   К батискафу";
+                notice = life.Oxygen <= 22f ? "Мало кислорода   /   К батискафу" : "Голод   /   Вернитесь к пищевому блоку";
             else if (player.SharkNearby)
-                notice = "Акула рядом   /   Уходите к корпусу";
+                notice = "Акула!   /   Срочно в поле защиты";
             else if (!swimming && modules.ScanActive)
                 notice = modules.ScanStatus;
             else if (!swimming && modules.SonarActive)

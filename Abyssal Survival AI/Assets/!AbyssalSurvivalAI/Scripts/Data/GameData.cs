@@ -10,8 +10,10 @@ public sealed class GameData
     public bool HasBathyscapheState => Current.hasBathyscapheState;
     public Vector3 BathyscaphePosition => new Vector3(Current.bathyscapheX, Current.bathyscapheY, Current.bathyscapheZ);
     public float BathyscapheYaw => Current.bathyscapheYaw;
-    public int LeftMotorLevel => Current.leftMotorLevel;
-    public int RightMotorLevel => Current.rightMotorLevel;
+    public float Cruise => Mathf.Clamp01(Current.hasHelmSettings ? Current.cruise :
+        (Current.leftMotorLevel + Current.rightMotorLevel) * .25f);
+    public float Altitude => Current.hasHelmSettings ? Mathf.Clamp(Current.altitude, 4, 16) : 6f;
+    public bool ManualDepth => Current.hasHelmSettings && Current.manualDepth;
     public bool HasPlayerState => Current.hasPlayerState;
     public bool IsSwimming => Current.isSwimming;
     public Vector3 SwimmerPosition => new Vector3(Current.swimmerX, Current.swimmerY, Current.swimmerZ);
@@ -47,10 +49,12 @@ public sealed class GameData
         Current.bathyscapheYaw = yaw;
     }
 
-    public void SetMotorLevels(int left, int right)
+    public void SetHelm(float cruise, float altitude, bool manualDepth)
     {
-        Current.leftMotorLevel = left;
-        Current.rightMotorLevel = right;
+        Current.hasHelmSettings = true;
+        Current.cruise = cruise;
+        Current.altitude = altitude;
+        Current.manualDepth = manualDepth;
     }
 
     public void SetPlayerState(bool swimming, Vector3 position, float yaw, float pitch, float oxygen)
@@ -103,7 +107,7 @@ public sealed class GameData
         try
         {
             SaveGameData loaded = JsonUtility.FromJson<SaveGameData>(json);
-            if (loaded == null || loaded.version != 1)
+            if (loaded == null || loaded.version != 1 || loaded.ended)
                 return false;
 
             if (loaded.collectedResources == null)

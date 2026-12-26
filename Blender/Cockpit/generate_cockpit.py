@@ -84,7 +84,7 @@ def cylinder(name, start, end, radius, mat, vertices=16):
     return obj
 
 
-def hull(name, rings, mat, inward=False, caps=False, segments=48):
+def hull(name, rings, mat, inward=False, caps=False, segments=48, open_front=False):
     vertices = []
     faces = []
     for y, radius_x, radius_z in rings:
@@ -103,6 +103,8 @@ def hull(name, rings, mat, inward=False, caps=False, segments=48):
             faces.append(face if inward else tuple(reversed(face)))
     if caps:
         for ring_index, reverse in ((0, True), (len(rings) - 1, False)):
+            if ring_index and open_front:
+                continue
             center = len(vertices)
             vertices.append((0.0, rings[ring_index][0], 0.0))
             for index in range(segments):
@@ -153,42 +155,51 @@ cabin_rx, cabin_rz = 2.185, 1.605
 
 
 def cabin_skin():
-    vertices = []
-    faces = []
-    for y in (-2.6, -.64, 2.10):
-        for i in range(64):
-            a = math.tau*i/64
-            vertices.append((cabin_rx*math.cos(a), y, cabin_rz*math.sin(a)))
-    for base in (0, 64):
-        for i in range(64):
-            if base and 8 <= i < 24:
-                continue
-            j = (i + 1) % 64
-            faces.append((base+i, base+j, base+j+64, base+i+64))
-    mesh = bpy.data.meshes.new("InnerCabin")
-    mesh.from_pydata(vertices, [], faces)
-    mesh.update()
-    obj = bpy.data.objects.new("InnerCabin", mesh)
-    bpy.context.collection.objects.link(obj)
-    assign(obj, inside_mat)
-    for face in mesh.polygons:
-        face.use_smooth = True
-
-    sections = []
-    for y in (2.024, 2.102):
-        section = [(cabin_rx*math.cos(a), y, cabin_rz*math.sin(a)) for a in
-                   (math.pi+i*math.pi/32 for i in range(33))]
-        sections.extend(section)
-    faces = [tuple(range(33)), tuple(range(65,32,-1))]
-    for i in range(33):
-        j = (i+1)%33
-        faces.append((i, i+33, j+33, j))
-    mesh = bpy.data.meshes.new("LowerBulkhead")
-    mesh.from_pydata(sections, [], faces)
-    mesh.update()
-    obj = bpy.data.objects.new("LowerBulkhead", mesh)
-    bpy.context.collection.objects.link(obj)
-    assign(obj, console_mat)
+    hull("InnerCabin",[(-1.79,cabin_rx,cabin_rz),(-.661,cabin_rx,cabin_rz)], inside_mat, inward=True, segments=64)
+    hull("AftWall",[(-1.85,2.218,1.685),(-1.745,2.219,1.686)],hull_mat,caps=True,segments=64)
+    cube("AftDeck",(0,-1.185,-1.287),(2.81,1.139,.134),inside_mat,.009)
+    for s in (-1,1):
+        for i in range(3):
+            x=s*(.332+i*.513)
+            high=1.5*math.sqrt(1-(x/2.1)**2)
+            cube("BulkheadTile",(x,-1.71,0),(.489,.082,high*1.83),inside_mat,.023)
+        for z in (-.79,.811):
+            cylinder("Hydraulic",(s*.23,-1.543,z),(s*1.646,-1.543,z),.046,metal_mat)
+            cylinder("Hydraulic",(s*1.646,-1.543,z),(s*1.646,-.665,z),.046,metal_mat)
+        for k in range(3):
+            y=-1.52+k*.399
+            cube("AftRib",(s*2.045,y,-.021),(.089,.091,.986),console_mat,.011)
+        for y in (-.975,-1.399):
+            cube("AftStrut",(s*1.81,y,.681),(.159,.096,.582),console_mat,.015)
+    x=1.062
+    for i,(w,h,y,mat) in enumerate([(1.076,1.789,-1.604,black_mat),(.993,1.717,-1.552,metal_mat),
+                            (.941,1.656,-1.507,black_mat),(.891,1.598,-1.468,hull_mat)]):
+        cube("CargoSeal",(x,y,-.176),(w,.132,h),mat,.059)
+    for s in (-1,1):
+        for i in range(6):
+            z=-.81+i*.252
+            cylinder("HatchBolt",(x+s*.467,-1.489,z),(x+s*.467,-1.465,z),.021,black_mat,8)
+        cube("HatchBar",(x+s*.309,-1.382,-.165),(.054,.062,1.249),metal_mat,.01)
+        for z in (-.579,.244):
+            cube("HatchHinge",(x+s*.35,-1.358,z),(.187,.114,.117),safety,.015)
+    cylinder("Lock",(x,-1.422,-.163),(x,-1.287,-.163),.105,metal_mat,24)
+    cylinder("Lock",(x,-1.313,-.163),(x,-1.267,-.163),.062,black_mat,6)
+    for j in range(24):
+        a,b=j*math.tau/24,(j+1)*math.tau/24
+        point=(x+.219*math.cos(a),-1.304,-.163+.219*math.sin(a))
+        cylinder("DogWheel",point,(x+.219*math.cos(b),-1.304,-.163+.219*math.sin(b)),.024,safety)
+        if j%6==0:
+            cylinder("Spoke",point,(x,-1.304,-.163),.019,metal_mat)
+    cube("DoorPlate",(x,-1.361,.428),(.596,.043,.194),black_mat,.011)
+    cube("DoorLamp",(x,-1.357,.577),(.316,.048,.042),safety,.006)
+    for i in range(3):
+        x=-.65-i*.39
+        cube("Locker",(x,-1.535,-.003),(.357,.28,1.38),console_mat,.014)
+        for z in (-.323,.323):
+            cube("LockerFace",(x,-1.379,z),(.308,.057,.602),inside_mat,.012)
+            for k in range(4):
+                cube("Vent",(x,-1.348,z+.149-.04*k),(.218,.017,.024),black_mat,.002)
+            cube("Catch",(x,-1.336,z-.147),(.164,.061,.031),brass,.005)
 
 
 def front_window_frame():
@@ -202,18 +213,31 @@ def front_window_frame():
         cylinder("RimBolt",(a[0],1.988,a[2]),(a[0],1.954,a[2]),.032,black_mat,6)
         cylinder("RimBolt",(a[0],1.96,a[2]),(a[0],1.947,a[2]),.021,metal_mat,6)
     for side in (-1,1):
-        x,z=side*1.516,1.111
-        cube("CanopySeal",(x,.723,z),(.14,2.75,.143),console_mat,.011)
-        cube("CanopyTrim",(x-side*.069,.72,z),(.014,2.63,.036),metal_mat,.003)
+        x,z=side*1.329,1.222
+        cube("CanopySeal",(x,.723,z),(.092,2.75,.094),console_mat,.011)
+        cube("CanopyTrim",(x-side*.044,.72,z),(.014,2.63,.036),metal_mat,.003)
         for k in range(5):
-            cube("CanopyClip",(x,-.55+.628*k,z),(.167,.052,.167),black_mat,.005)
+            cube("CanopyClip",(x,-.55+.628*k,z),(.114,.052,.116),black_mat,.005)
+        for y in (-.625,2.084):
+            cylinder("Pillar",(side*1.502,y,1.087),(side*1.77,y,.853),.062,console_mat)
+        cylinder("BaseRail",(side*1.736,-.71,-.925),(side*1.736,2.112,-.925),.046,metal_mat)
+        for j in range(4):
+            y=-.62+.864*j
+            cylinder("Clip",(side*1.736,y,-.925),(side*1.736,y+.086,-.925),.059,console_mat,10)
         cube("Wing",(side*1.503,1.51,-.092),(1.205,.427,.45),console_mat,.012)
-        cube("PanelPost",(side*1.18,1.93,.36),(.19,.178,.783),console_mat,.018)
+        cube("PanelPost",(side*1.18,1.93,.36),(.088,.138,.783),console_mat,.018)
         cube("InstrumentPost",(side*1.73,1.645,.34),(.168,.309,.704),console_mat,.014)
-        cube("Duct",(side*1.52,1.894,.346),(.112,.234,.633),console_mat,.013)
+        cube("Duct",(side*1.52,1.894,.346),(.082,.234,.633),console_mat,.013)
+        if side < 0:
+            for j in range(3):
+                x=-1.24-j*.058
+                cylinder("Line",(x,1.607,.13),(x,1.607,.709),.021,metal_mat if j==1 else hull_mat,12)
+                for z in (.23,.372,.563):
+                    cylinder("Ferrule",(x,1.607,z),(x,1.607,z+.023),.029,brass,12)
         cube("Casing",(side*1.451,1.864,.692),(.896,.207,.097),console_mat,.012)
         cube("Sill",(side*1.677,1.71,-.322),(.81,.83,.236),console_mat,.018)
-        cube("Footwell",(side*1.57,1.50,-.583),(.558,1.09,.53),inside_mat,.038)
+        cylinder("ConsoleArm",(side*1.265,1.46,-.47),(side*1.736,1.54,-.933),.086,console_mat,12)
+        cylinder("ConsoleBrace",(side*1.265,1.44,-.515),(side*1.265,1.71,-.531),.108,metal_mat,12)
         for y in (-.127,.534):
             for z in (-.35,.35):
                 outer=cabin_rx*math.sqrt(1-(z/cabin_rz)**2)
@@ -239,8 +263,9 @@ brass = material("BrushedBronze", (.72,.35,.095),.61,.28)
 glow = material("TealLight", (.11,.92,.79),.08,.24)
 lamp = material("Headlight", (1.0,.76,.38),.1,.22)
 glass = material("OceanGlass", (.026,.19,.26),.65,.14)
-hull("OuterHull", [(-4.84,.58,.54),(-4.65,.81,.76),(-3.83,1.76,1.36),(-2.51,2.25,1.69),(-1.22,2.32,1.77),(1.63,2.32,1.77),(2.47,2.19,1.72),(2.71,2.04,1.62)], safety, caps=True)
-hull("OutsideGlass", [(2.6,2.078,1.627),(3.36,1.98,1.549),(3.97,1.702,1.351),(4.44,1.28,1.012),(4.77,.76,.61),(4.91,.176,.141)], glass, caps=True)
+hull("OuterHull", [(-4.84,.58,.54),(-4.65,.81,.76),(-3.83,1.76,1.36),(-2.51,2.25,1.69),(-1.22,2.32,1.77),(-.672,2.32,1.77)], safety, caps=True, open_front=True)
+ring("OutsideSeal",-.684,2.334,1.787,.088,console_mat)
+ring("OutsideFlange",-.569,2.329,1.785,.044,metal_mat)
 for idx,(y,rx,rz,r,mat) in enumerate([(-3.61,1.88,1.454,.088,metal_mat),(-2.5,2.27,1.72,.126,console_mat),(-2.32,2.3,1.75,.045,metal_mat),(-1.44,2.33,1.78,.053,hull_mat),(1.56,2.34,1.79,.1,hull_mat),(1.73,2.33,1.78,.042,metal_mat),(2.59,2.137,1.694,.16,console_mat),(2.77,2.075,1.637,.078,safety),(4.46,1.287,1.02,.054,safety)]):
     ring(f"OutsideRib{idx}",y,rx,rz,r,mat)
 for side in (-1,1):
@@ -257,14 +282,17 @@ for side in (-1,1):
         x=side*1.349
         cylinder("OutsideLight",(x,2.44+j*.263,-1.16),(x,2.72+j*.263,-1.16),.32-j*.038,[console_mat,safety,metal_mat][j],24)
     sphere("OutsideLens",(x,3.248,-1.16),(.236,.114,.236),lamp)
-    for y in (-.72,.81):
-        for j,mat in enumerate((console_mat,brass,glass)):
-            cylinder("OutsidePort",(side*(2.08+j*.061),y,.628),(side*(2.165+j*.061),y,.628),.389-j*.058,mat,28)
+    for j,mat in enumerate((console_mat,brass,hull_mat)):
+        cylinder("OutsidePort",(side*(2.08+j*.061),-1.062,.628),(side*(2.165+j*.061),-1.062,.628),.363-j*.058,mat,28)
+    cylinder("OutsideSpine",(side*1.394,-.64,1.416),(side*1.394,2.425,1.353),.067,safety,12)
+    cylinder("OutsideSpine",(side*1.85,-.64,-1.04),(side*1.833,2.46,-.967),.063,metal_mat,12)
     for j in range(6):
         cube("OutsideGrille",(side*(2.136-j*.071),-2.67-j*.125,.17),(.255,.071,.472),hull_mat,.021)
     for j in range(8):
         y=-1.24+j*.345
         cylinder("OutsideRivet",(side*2.279,y,-.328),(side*2.349,y,-.328),.045,metal_mat,8)
+    for j in range(3):
+        cylinder("OutsideService",(side*2.282,-1.183+.101*j,.54),(side*2.282,-1.183+.101*j,.715),.023,metal_mat)
     for z in (-.082,.082):
         cylinder("OutsideBulb",(side*2.293,.954,z),(side*2.382,.954,z),.065,glow)
     for i in range(12):
@@ -279,12 +307,24 @@ cylinder("OutsideHatch",(0,-1.86,1.74),(0,-1.86,1.926),.53,metal_mat,32)
 cylinder("OutsideHatch",(0,-1.86,1.926),(0,-1.86,1.997),.467,safety,32)
 
 cabin_skin()
-cube("CabinFloor", (0.0, -.243, -1.280), (2.747, 4.65, 0.12), inside_mat)
-for index, y in enumerate((-2.25, -.676)):
+for side in (-1,1):
+    x=side*.593
+    cube("Footrest",(x,.442,-1.21),(.31,.463,.078),console_mat,.008)
+    cube("FootrestMount",(x,.65,-1.262),(.139,.505,.06),metal_mat,.01)
+    cylinder("PedalSupport",(x,.755,-1.246),(side*.938,1.43,-.484),.05,console_mat)
+    cylinder("PedalLink",(x,.685,-1.24),(x,.763,-1.261),.075,brass,12)
+    for k in range(7):
+        cube("FootrestRidge",(x,.257+k*.056,-1.168),(.287,.024,.021),black_mat,.004)
+    cylinder("KeelRail",(side*1.196,-.716,-1.254),(side*1.196,2.161,-1.254),.046,hull_mat)
+    for j in range(6):
+        cylinder("KeelBrace",(side*1.196,.51*j-.65,-1.254),(side*1.196,.51*j-.59,-1.254),.061,metal_mat,8)
+    cylinder("KeelTie",(side*1.196,-.593,-1.254),(side*1.736,-.667,-.925),.063,black_mat)
+    cylinder("KeelTie",(side*1.196,2.126,-1.254),(side*1.736,2.11,-.925),.063,black_mat)
+for index, y in enumerate((-1.695, -.676)):
     ring(f"CabinRib_{index}", y, 2.128, 1.556, .056, metal_mat)
 front_window_frame()
 
-cube("Console", (0.0, 1.25, -0.68), (3.1, 0.85, 0.5), console_mat, 0.009)
+cube("Console", (0.0, 1.25, -0.48), (3.1, 0.76, 0.16), console_mat, 0.009)
 cube("ConsoleTop", (0.0, 1.22, -0.39), (3.0, 0.75, 0.1), console_mat, 0.006)
 cube("ControlRail",(0,1.61,-.3),(2.3,.12,.17),console_mat,.026)
 for x in (-.64,-.32,.32,.64):
@@ -336,27 +376,134 @@ cylinder("StopButton", (0.65, 1.15, -0.05), (0.65, 1.15, 0.08), 0.128, stop_mat,
 cylinder("StopCollar",(.65,1.15,-.06),(.65,1.15,-.039),.164,brass,32)
 cylinder("StopCap",(.65,1.15,.046),(.65,1.15,.078),.138,stop_mat,32)
 
-sphere("PlayerHips", (0.0, -0.83, -0.37), (0.42, 0.28, 0.25), suit_mat)
-sphere("PlayerTorso", (0.0, -0.83, 0.03), (0.44, 0.28, 0.58), suit_mat)
-cylinder("PlayerNeck", (0.0, -0.83, 0.5), (0.0, -0.83, 0.66), 0.1, skin_mat)
-sphere("PlayerHead", (0.0, -0.83, 0.84), (0.25, 0.23, 0.29), skin_mat)
-sphere("PlayerVisor", (0.0, -0.61, 0.86), (0.22, 0.055, 0.13), black_mat)
+def tailored(name, sections, mat, resolution=24):
+    vertices=[]
+    faces=[]
+    for j,(center,u,v) in enumerate(sections):
+        for i in range(resolution):
+            a=math.tau*i/resolution
+            vertices.append(Vector(center)+math.cos(a)*Vector(u)+math.sin(a)*Vector(v))
+            if j:
+                start=(j-1)*resolution
+                first=start+i
+                second=start+(i+1)%resolution
+                faces.append((first,second,second+resolution,first+resolution))
+    faces.append(tuple(reversed(range(resolution))))
+    faces.append(tuple(range(len(vertices)-resolution,len(vertices))))
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices,[],faces)
+    mesh.update()
+    obj=bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(obj)
+    assign(obj,mat)
+    for f in mesh.polygons:
+        f.use_smooth=True
+    return obj
 
-for side, sign in (("Left", -1.0), ("Right", 1.0)):
-    shoulder = (sign * 0.38, -0.8, 0.3)
-    elbow = (sign * 0.55, -0.21, -0.25)
-    hand = (sign * 0.32, 0.51, -0.49)
-    cylinder(f"Player{side}UpperArm", shoulder, elbow, 0.11, suit_mat)
-    sphere(f"Player{side}Elbow", elbow, (0.12, 0.12, 0.12), suit_mat)
-    cylinder(f"Player{side}Forearm", elbow, hand, 0.09, suit_mat)
-    sphere(f"Player{side}Hand", hand, (0.1, 0.14, 0.08), black_mat)
-    hip = (sign * 0.24, -0.72, -0.43)
-    knee = (sign * 0.27, -0.05, -0.75)
-    foot = (sign * 0.28, 0.32, -1.14)
-    cylinder(f"Player{side}Thigh", hip, knee, 0.15, suit_mat)
-    sphere(f"Player{side}Knee", knee, (0.15, 0.15, 0.15), suit_mat)
-    cylinder(f"Player{side}Shin", knee, foot, 0.12, suit_mat)
-    cube(f"Player{side}Foot", (foot[0], foot[1] + 0.1, foot[2] - 0.02), (0.24, 0.42, 0.16), console_mat, 0.04)
+
+def sleeve(name,a,b,profiles,mat,steps=24):
+    along=(b-a).normalized()
+    u=Vector((1,0,0))
+    if abs(u.dot(along))>.94:
+        u=Vector((0,1,0))
+    v=along.cross(u).normalized()
+    u=v.cross(along)
+    return tailored(name,[(a.lerp(b,t),u*w,v*h) for t,w,h in profiles],mat,steps)
+
+
+def strap(name,a,b,start,width,size,mat):
+    sleeve(name,a,b,[(start,size*.94,size*.94),(start+.009,size,size),
+                     (start+width-.009,size,size),(start+width,size*.94,size*.94)],mat)
+
+
+tailored("PlayerSuit",[((0,y,z),(rx,0,0),(0,ry,0)) for z,y,rx,ry in
+        [(-.56,-.814,.238,.186),(-.49,-.796,.34,.211),(-.374,-.81,.351,.23),
+         (-.271,-.826,.304,.205),(-.132,-.836,.292,.195),(-.09,-.828,.309,.205),
+         (-.054,-.823,.302,.198),(.121,-.831,.339,.223),(.246,-.837,.38,.229),
+         (.329,-.845,.39,.189),(.399,-.841,.29,.167),(.468,-.827,.165,.129)]],suit_mat)
+for z in (-.269,-.241,-.213):
+    cube("PlayerBelt",(0,-.624,z),(.569,.048,.033),black_mat,.011)
+cube("PlayerBuckle",(0,-.59,-.241),(.145,.044,.111),metal_mat,.018)
+cube("PlayerBuckleLatch",(0,-.562,-.241),(.108,.017,.066),brass,.009)
+cylinder("PlayerNeck",(0,-.827,.399),(0,-.813,.647),.134,black_mat,24)
+for z in (.451,.482,.515):
+    cylinder("PlayerCollar",(0,-.821,z),(0,-.821,z+.022),.188,console_mat,24)
+sphere("PlayerHead",(0,-.755,.791),(.23,.257,.311),safety)
+sphere("PlayerVisorRim",(0,-.558,.84),(.23,.15,.197),metal_mat)
+sphere("PlayerVisor",(0,-.537,.84),(.213,.153,.175),black_mat)
+for sign in (-1,1):
+    cylinder("PlayerEar",(sign*.201,-.752,.825),(sign*.251,-.752,.825),.115,console_mat,24)
+    cylinder("PlayerEar",(sign*.242,-.752,.825),(sign*.261,-.752,.825),.071,metal_mat,24)
+    shoulder=Vector((sign*.349,-.808,.296))
+    elbow=Vector((sign*.622,-.562,-.19))
+    palm=Vector((sign*.711,.074,-.298))
+    wrist=elbow.lerp(palm,.801)
+    sleeve("PlayerUpper",shoulder,elbow,[(-.13,.052,.059),(-.077,.104,.1),(.029,.133,.122),
+          (.158,.135,.137),(.284,.119,.122),(.44,.108,.122),(.656,.115,.124),(.77,.097,.107),
+          (.793,.111,.114),(.852,.09,.094),(1,.084,.085)],suit_mat)
+    strap("PlayerPatch",shoulder,elbow,.24,.079,.135,safety)
+    sleeve("PlayerArm",elbow,wrist,[(-.126,.04,.048),(-.097,.081,.087),(-.04,.098,.104),
+          (.06,.1,.104),(.128,.096,.099),(.21,.105,.112),(.308,.11,.115),(.48,.098,.104),
+          (.67,.084,.091),(.7,.089,.092),(.762,.081,.086),(.932,.073,.068),(1,.063,.071)],suit_mat)
+    strap("PlayerStripe",elbow,wrist,.586,.045,.099,hull_mat)
+    strap("PlayerStripe",elbow,wrist,.678,.041,.096,metal_mat)
+    strap("PlayerWrist",elbow,wrist,.777,.219,.095,black_mat)
+    strap("PlayerWristTrim",elbow,wrist,.802,.036,.098,safety)
+    strap("PlayerWristRing",elbow,wrist,.94,.037,.098,metal_mat)
+    sleeve("PlayerPalm",wrist,palm,[(0,.062,.047),(.24,.065,.044),(.626,.079,.049),
+          (1,.081,.045),(1.36,.077,.034),(1.55,.052,.028)],black_mat)
+    cube("PlayerGlovePlate",(palm.x,palm.y-.009,palm.z+.043),(.113,.091,.022),console_mat,.011)
+    for i in range(4):
+        x=sign*(i-1.5)*.037
+        a=palm+Vector((x,.047,0))
+        length=(.117,.128,.116,.094)[i]
+        b=a+Vector((x*.136,length*.453,-.009))
+        c=b+Vector((x*.107,length*.38,-.025))
+        d=c+Vector((0,length*.147,-.041))
+        sleeve("PlayerKnuckle",a,b,[(-.16,.019,.017),(.11,.021,.022),(.79,.019,.02),(1,.018,.019)],console_mat,12)
+        sleeve("PlayerFinger",b,c,[(-.21,.018,.02),(.15,.018,.018),(1.23,.016,.018)],black_mat,12)
+        sleeve("PlayerFinger",c,d,[(-.19,.017,.018),(.6,.015,.017),(.94,.014,.01),(1.11,.005,.006)],black_mat,12)
+    thumb=palm+Vector((-sign*.051,-.047,-.019))
+    knuckle=thumb+Vector((-sign*.057,.062,.006))
+    tip=knuckle+Vector((-sign*.004,.061,-.044))
+    sleeve("PlayerThumb",thumb,knuckle,[(-.32,.031,.028),(.3,.034,.029),(1.21,.024,.021)],black_mat,14)
+    sleeve("PlayerThumb",knuckle,tip,[(-.12,.025,.02),(.77,.023,.019),(1,.009,.012)],black_mat,14)
+    cube("Armrest",(sign*.688,-.177,-.371),(.246,.837,.089),seat_mat,.03)
+    cylinder("SeatBrace",(sign*.688,-.493,-.419),(sign*.424,-.844,-.663),.052,metal_mat)
+    hip=Vector((sign*.198,-.749,-.429))
+    knee=Vector((sign*.484,-.026,-.528))
+    ankle=Vector((sign*.591,.309,-1.052))
+    sleeve("PlayerThigh",hip,knee,[(-.09,.124,.119),(.04,.164,.158),(.189,.165,.172),(.301,.159,.178),
+          (.407,.152,.173),(.51,.147,.162),(.604,.142,.147),(.73,.132,.132),
+          (.76,.136,.137),(.79,.124,.124),(.854,.119,.127),(.99,.112,.115),(1.102,.089,.078)],suit_mat)
+    strap("PlayerHarness",hip,knee,.399,.121,.176,black_mat)
+    strap("PlayerSafety",hip,knee,.422,.073,.178,safety)
+    strap("PlayerHarness",hip,knee,.71,.055,.139,console_mat)
+    sleeve("PlayerShin",knee,ankle,[(-.092,.078,.073),(-.039,.109,.115),(.04,.121,.129),
+          (.173,.118,.123),(.232,.111,.116),(.369,.12,.136),(.49,.117,.127),(.568,.101,.118),
+          (.75,.08,.096),(.91,.077,.081),(1.036,.068,.071)],suit_mat)
+    sleeve("PlayerKneepad",knee+Vector((0,-.117,.055)),knee+Vector((0,.121,-.047)),
+          [(0,.074,.073),(.151,.113,.087),(.521,.123,.093),(.9,.114,.063),(1,.077,.057)],console_mat)
+    for j in range(4):
+        rib=cube("PlayerPadRib",(knee.x,-.094+.044*j,-.426-.018*j),(.132,.027,.037),black_mat,.009)
+        rib.rotation_euler.x=-.324
+    strap("PlayerBootSeal",knee,ankle,.572,.08,.129,metal_mat)
+    sleeve("PlayerBoot",knee,ankle,[(.637,.126,.125),(.771,.106,.114),(.89,.095,.105),(1.083,.11,.089)],black_mat)
+    sleeve("PlayerShoe",ankle+Vector((0,-.108,-.011)),ankle+Vector((0,.312,-.015)),
+           [(0,.066,.059),(.07,.101,.091),(.251,.112,.099),(.52,.111,.087),(.676,.115,.078),
+            (.874,.122,.069),(1,.082,.051)],console_mat)
+    cube("PlayerSole",(ankle.x,ankle.y+.093,-1.149),(.232,.434,.054),black_mat,.022)
+    for j in range(3):
+        cube("PlayerLace",(ankle.x,ankle.y+.058*j+.072,-.979-.007*j),(.182,.031,.019),black_mat,.007)
+    for f in (.63,.93):
+        buckle=elbow.lerp(wrist,f)
+        cube("PlayerFastener",(buckle.x,buckle.y,buckle.z+.092),(.086,.045,.019),metal_mat,.007)
+    if sign<0:
+        center=elbow.lerp(wrist,.49)+Vector((.008,0,.104))
+        cube("PlayerDepthMeter",center,(.123,.174,.059),black_mat,.016)
+        cube("PlayerDepthFace",center+Vector((0,0,.03)),(.094,.128,.013),hull_mat,.004)
+        for k in range(4):
+            cube("PlayerDepthLights",center+Vector((0,.04-.024*k,.038)),(.063-k*.009,.011,.006),glow,.002)
 
 def join_parts(name, parts):
     meshes = [obj for obj in parts if obj.type == "MESH"]
@@ -376,7 +523,8 @@ for obj in list(bpy.context.scene.objects):
         for modifier in list(obj.modifiers):
             bpy.ops.object.modifier_apply(modifier=modifier.name)
 join_parts("OuterHull",[bpy.data.objects["OuterHull"]]+[obj for obj in bpy.context.scene.objects if obj.name.startswith("Outside")])
-join_parts("PlayerModel", [obj for obj in bpy.context.scene.objects if obj.name.startswith("Player")])
+join_parts("PlayerHelmet",[obj for obj in bpy.context.scene.objects if obj.name.startswith(("PlayerHead","PlayerVisor","PlayerEar","PlayerNeck"))])
+join_parts("PlayerModel", [obj for obj in bpy.context.scene.objects if obj.name.startswith("Player") and obj.name!="PlayerHelmet"])
 for side in ("Left", "Right"):
     parent = bpy.data.objects.get(f"Lever{side}")
     join_parts(f"Lever{side}Assembly", list(parent.children))
@@ -446,5 +594,6 @@ scene.render.resolution_percentage = 100
 scene.render.image_settings.file_format = "PNG"
 scene.render.filepath = os.path.join(root, "CockpitPreview.png")
 bpy.data.objects["OuterHull"].hide_render=True
+bpy.data.objects["PlayerHelmet"].hide_render=True
 bpy.ops.render.render(write_still=True)
 print(export_path)

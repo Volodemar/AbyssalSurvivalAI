@@ -239,7 +239,7 @@ RectTransform:
   m_GameObject: {fileID: 2861868261318018923}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.728, y: 0.728, z: 0.728}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 6850671113740430595}
@@ -251,9 +251,9 @@ RectTransform:
   - {fileID: 18866599495533557}
   m_Father: {fileID: 1268283751241909984}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0.5}
-  m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchorMin: {x: 1, y: 0.65}
+  m_AnchorMax: {x: 1, y: 0.65}
+  m_AnchoredPosition: {x: -332, y: 0}
   m_SizeDelta: {x: 830, y: 502}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6126227740978009720
@@ -821,6 +821,7 @@ MonoBehaviour:
   canvasGroup: {fileID: 8257742204220439355}
   controller: {fileID: 0}
   titleText: {fileID: 1424017836556871907}
+  reserves: {fileID: 3563976020611462718}
   descriptionText: {fileID: 3864802681662444625}
   costText: {fileID: 7508478663335491157}
   buyButton: {fileID: 9142383869346233635}
@@ -1279,7 +1280,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.003921569, g: 0.07450981, b: 0.12941177, a: 0.62352943}
+  m_Color: {r: 0.007843138, g: 0.08235294, b: 0.13725491, a: 0.09803922}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1

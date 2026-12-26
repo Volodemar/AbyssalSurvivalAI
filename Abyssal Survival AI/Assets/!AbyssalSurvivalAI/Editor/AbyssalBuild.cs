@@ -58,6 +58,8 @@ public static class AbyssalBuild
                     Require(components.OfType<BathyscapheController>().Single().transform.Find("SafeField")
                                 .TryGetComponent<MeshRenderer>(out var field) && field.sharedMaterial,
                             "Отсутствует граница защиты.");
+                    Require(controls.Length == 12 && controls.All(c => c.GetComponent<Collider>().isTrigger),
+                            "Проверьте рукоять и регулятор.");
                     var slots = components.OfType<ModuleSlot>().ToArray();
                     Require(slots.Length == 6 && slots.All(s => s.Definition && s.Definition.Prefab) &&
                                 slots.Select(s => s.Definition.Id).Distinct().Count() == slots.Length,

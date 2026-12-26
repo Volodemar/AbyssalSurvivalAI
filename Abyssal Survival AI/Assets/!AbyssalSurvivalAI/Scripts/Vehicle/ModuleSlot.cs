@@ -5,7 +5,10 @@ public sealed class ModuleSlot : MonoBehaviour
     [SerializeField] private ModuleDefinition definition;
     [SerializeField] private GameObject visual;
     [SerializeField] private Collider targetCollider;
-    [SerializeField] private LineRenderer outline;
+    [SerializeField] private Material previewMaterial;
+    private MeshRenderer equipment;
+    private Material installedMaterial;
+    public bool Previewing => !IsPurchased && visual.activeSelf;
 
     public ModuleDefinition Definition => definition;
     public bool IsPurchased { get; private set; }
@@ -19,14 +22,20 @@ public sealed class ModuleSlot : MonoBehaviour
 
     public void SetPurchased(bool purchased)
     {
+        if (!equipment)
+        {
+            equipment = visual.GetComponent<MeshRenderer>();
+            installedMaterial = equipment.sharedMaterial;
+        }
         IsPurchased = purchased;
-        visual.SetActive(purchased);
         targetCollider.enabled = !purchased;
-        outline.enabled = false;
+        SetHovered(false);
     }
 
     public void SetHovered(bool hovered)
     {
-        outline.enabled = hovered && !IsPurchased;
+        bool preview = hovered && !IsPurchased;
+        equipment.sharedMaterial = preview ? previewMaterial : installedMaterial;
+        visual.SetActive(IsPurchased || preview);
     }
 }

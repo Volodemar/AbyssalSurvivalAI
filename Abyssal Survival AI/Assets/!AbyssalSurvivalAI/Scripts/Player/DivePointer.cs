@@ -18,8 +18,8 @@ public static class DivePointer
     {
         if (AbyssInput(4) == 0)
             return false;
-        cursor = new Vector2((1f + AbyssInput(2)) * .5f * Screen.width,
-                             (1f + AbyssInput(3)) * .5f * Screen.height);
+        cursor = new Vector2((1f + AbyssInput(5)) * .5f * Screen.width,
+                             (1f + AbyssInput(6)) * .5f * Screen.height);
         return true;
     }
 
@@ -36,7 +36,7 @@ public static class DivePointer
 
     public static void SetMode(bool swimming, bool modal)
     {
-        Cursor.lockState = swimming && !modal ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.lockState = modal ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = !Locked;
     }
 #endif

@@ -329,6 +329,9 @@ MonoBehaviour:
   player: {fileID: 0}
   resume: {fileID: 537608902681185046}
   menu: {fileID: 3225708357140580254}
+  title: {fileID: 2741616743030064861}
+  note: {fileID: 232709191336824709}
+  action: {fileID: 5959272685579928830}
 --- !u!1 &4053444405250271701
 GameObject:
   m_ObjectHideFlags: 0

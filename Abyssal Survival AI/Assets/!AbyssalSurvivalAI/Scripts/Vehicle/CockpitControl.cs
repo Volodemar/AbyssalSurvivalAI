@@ -2,7 +2,7 @@ using UnityEngine;
 
 public enum CockpitControlType
 {
-    LeftMotor, RightMotor, Stop, Cook, Eat, Ascend, Descend, Scan, Sonar
+    LeftMotor, RightMotor, Stop, Cook, Eat, Ascend, Descend, Scan, Sonar, Cruise, Higher, Lower
 }
 
 [RequireComponent(typeof(Collider))]
@@ -45,7 +45,9 @@ public sealed class CockpitControl : MonoBehaviour
             return;
         lastTint = tint;
         targetRenderer.GetPropertyBlock(block);
-        if (keycap)
+        if (controlType == CockpitControlType.Cruise)
+            block.SetFloat("_Highlight", hover ? 1f : 0f);
+        else if (keycap)
             block.SetColor("_BaseColor", hover ? new Color(1f, 0.71f, 0.31f) :
                 ready ? controlType switch
                 {
@@ -60,10 +62,13 @@ public sealed class CockpitControl : MonoBehaviour
         targetRenderer.SetPropertyBlock(block);
     }
 
-    public void SetLevel(int level)
+    public void SetLevel(float power)
     {
         Initialize();
-        transform.localRotation = initialRotation * Quaternion.Euler(-level * 22f, 0f, 0f);
+        if (controlType == CockpitControlType.Cruise)
+            transform.localPosition = initialPosition + Vector3.up * (.115f * power);
+        else
+            transform.localRotation = initialRotation * Quaternion.Euler(-power * 42f, 0f, 0f);
     }
 
     public void Press()
