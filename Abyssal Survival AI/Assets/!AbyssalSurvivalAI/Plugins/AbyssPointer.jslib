@@ -29,7 +29,8 @@ mergeInto(LibraryManager.library, {
         state.x = state.y = 0;
       };
       state.resetTracking = function() {
-        state.drifting = false;
+        state.drifting = state.resized = false;
+        state.firstMove = true;
         state.lockX = state.lockY = null;
         state.moved = 0;
         state.sumX = state.sumY = 0;
@@ -130,10 +131,9 @@ mergeInto(LibraryManager.library, {
       }, true);
       window.addEventListener("pointerdown", function(e) {
         if (state.mode === 0 || state.pause || e.pointerType !== "mouse") return;
-        if (state.mode === 2) {
-          e.preventDefault();
-          if (document.activeElement !== canvas) canvas.focus({preventScroll:true});
-        } else if (e.target !== canvas) return;
+        if (state.mode === 1 && e.target !== canvas) return;
+        if (state.mode === 2) e.preventDefault();
+        if (document.activeElement !== canvas) canvas.focus({preventScroll:true});
         var captured = state.sync();
         state.buttons = e.buttons;
         state.clickButton = e.isTrusted && !state.relock ? e.button : null;
@@ -174,23 +174,30 @@ mergeInto(LibraryManager.library, {
         if (!e.isTrusted || e.button !== state.clickButton) return;
         state.clickButton = null;
         if (!state.mode || state.pause || state.relock || e.buttons) return;
+        var captured = state.sync();
         if (state.mode === 2) e.preventDefault();
         else {
-          var bounds = canvas.getBoundingClientRect();
-          if (e.target !== canvas || e.clientX < bounds.left || e.clientX >= bounds.right ||
-              e.clientY < bounds.top || e.clientY >= bounds.bottom) return;
+          if (e.target !== canvas) return;
+          if (!captured) {
+            var bounds = canvas.getBoundingClientRect();
+            if (e.clientX < bounds.left || e.clientX >= bounds.right ||
+                e.clientY < bounds.top || e.clientY >= bounds.bottom) return;
+          }
         }
-        state.sync();
         if (state.locked) state.startRelock("clickRelock");
         else if (e.button === 0) state.request();
       };
       window.addEventListener("click", finishClick, true);
       window.addEventListener("auxclick", finishClick, true);
       var keepFocus = function(e) {
-        if (state.mode === 2 && !state.pause) e.preventDefault();
+        if (!state.pause && (state.mode === 2 || (state.mode === 1 && e.target === canvas))) e.preventDefault();
       };
       window.addEventListener("mousedown", keepFocus, true);
       window.addEventListener("dragstart", keepFocus, true);
+      window.addEventListener("selectstart", keepFocus, true);
+      window.addEventListener("resize", function() {
+        if (state.mode && !state.pause && state.sync()) state.resized = true;
+      });
       window.addEventListener("auxclick", keepFocus, true);
       window.addEventListener("contextmenu", keepFocus, true);
       var leave = function(e) {
@@ -219,6 +226,24 @@ mergeInto(LibraryManager.library, {
         var x = e.movementX || 0;
         var y = -(e.movementY || 0);
         if (captured && e.isTrusted) {
+          if ((state.firstMove || state.resized) && (x || y)) {
+            var resized = state.resized;
+            var first = state.firstMove;
+            state.firstMove = state.resized = false;
+            if (resized && (Math.abs(x) > Math.max(512, canvas.clientWidth * .5) ||
+                            Math.abs(y) > Math.max(512, canvas.clientHeight * .5))) {
+              if (window.abyssInputTrace) window.abyssInputTrace.event("resizeJump", state);
+              return;
+            }
+            if (first && (Math.abs(x) > canvas.clientWidth || Math.abs(y) > canvas.clientHeight)) {
+              var area = canvas.getBoundingClientRect();
+              if (e.clientX < area.left || e.clientX >= area.right ||
+                  e.clientY < area.top || e.clientY >= area.bottom) {
+                if (window.abyssInputTrace) window.abyssInputTrace.event("marginJump", state);
+                return;
+              }
+            }
+          }
           state.sumX += x;
           state.sumY += y;
           var watch = state.clickWatch;
@@ -235,7 +260,8 @@ mergeInto(LibraryManager.library, {
               state.sumX -= x;
               state.sumY -= y;
               state.clickWatch = null;
-              if (window.abyssInputTrace) window.abyssInputTrace.event(reset ? "lockJump" : "delayedJump", state);
+              if (window.abyssInputTrace)
+                window.abyssInputTrace.event(reset ? "lockJump" : "delayedJump", state);
               return;
             } else {
               watch.last = now;

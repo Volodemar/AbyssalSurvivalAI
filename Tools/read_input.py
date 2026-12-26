@@ -22,6 +22,8 @@ NAMES = {
     "idleX": "Самоповорот X", "idleY": "Самоповорот Y",
     "lockJump": "После ЛКМ отсечён скачок к началу захвата",
     "delayedJump": "Отсечён запоздалый скачок после ЛКМ", "manualRelock": "Восстановление по R",
+    "marginJump": "Отсечён скачок с поля за краем игры",
+    "resizeJump": "Отсечён скачок после изменения размеров",
     "clickRelock": "Перезахват после клика", "auxclick": "Щелчок дополнительной кнопкой",
     "relocked": "Захват восстановлен", "relockFailed": "Восстановление прервано",
     "hoverOutside": "Прибор при мыши вне поля", "clickOffTarget": "Щелчок по полю мимо игры",
@@ -67,6 +69,8 @@ def describe(row):
             fields.append(field + "=" + str(row[field]))
     if "button" in row:
         fields.append("кнопка=" + str(row["button"]))
+    if kind == "bounds":
+        fields.append(f'окно {row["view"][0]}×{row["view"][1]} полотно {row["rect"]}')
     if kind == "frame":
         fields.append(f'мышь {row["raw"][:2]} → ввод {row["filtered"]} → команда {row["command"]} → факт {row["delta"]}')
         if abs(row["command"][0]) > 180:
@@ -79,6 +83,47 @@ def describe(row):
             fields.append(f'указатель {row["aim"]} флаги {row["flags"]}')
     fields.extend(NAMES.get(value, value) for value in row.get("notes", []))
     return "  ".join(fields)
+
+
+def window_report(rows):
+    pressed = released = previous = None
+    unpaired, clicks, sizes = [], [], []
+    for row in rows:
+        kind = row["type"]
+        if kind in ("mode", "pointercancel", "blur"):
+            pressed = released = None
+        elif kind == "pointerdown":
+            pressed, released = row.get("button"), None
+        elif kind == "pointerup":
+            if pressed == row.get("button"):
+                released = pressed
+            else:
+                unpaired.append(row["n"])
+                released = None
+            pressed = None
+        elif kind in ("click", "auxclick"):
+            if row["lock"] and released == row.get("button") and row.get("hitCanvas"):
+                clicks.append(row["n"])
+            released = None
+        elif kind == "bounds":
+            size = row["view"][:2]
+            if previous and size != previous and row["lock"] and row["mode"]:
+                sizes.append(size)
+            previous = size
+    refreshed = {r["n"] - 1 for r in rows if r["type"] == "clickRelock"}
+    if clicks or unpaired:
+        missed = [n for n in clicks if n not in refreshed]
+        print("Парных щелчков при захвате", len(clicks), "без следующего clickRelock", len(missed),
+              "отпусканий без нажатия", len(unpaired))
+        if missed:
+            print("Первые номера для сверки", *missed[:12])
+    if sizes:
+        widths, heights = zip(*sizes)
+        print("Изменений окна при захвате", len(sizes), "ширина", min(widths), "—", max(widths),
+              "высота", min(heights), "—", max(heights))
+    jumps = Counter(r["type"] for r in rows if r["type"] in ("resizeJump", "marginJump"))
+    if jumps:
+        print("Отсечено скачков после изменения окна", jumps["resizeJump"], "с боковых полей", jumps["marginJump"])
 
 
 def report(args):
@@ -104,6 +149,7 @@ def report(args):
     print("Запросов захвата", sum(r["type"] == "request" for r in rows),
           "отказов", sum(r["type"] == "denied" for r in rows),
           "переходов к захвату", gains)
+    window_report(rows)
     locked_steps = [r for r in rows if r["type"] == "frame" and r["lock"] and r["raw"][4] == 1]
     if locked_steps:
         step = max(locked_steps, key=lambda r: max(abs(n) for n in r["raw"][:2]))

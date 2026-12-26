@@ -301,4 +301,64 @@ key("KeyR")
 assert.equal(requests, 1)
 assert.equal(read(1), 1)
 
+canvas.getBoundingClientRect = () => ({left:424.281, right:2756.719, top:0, bottom:1312})
+canvas.clientWidth = 2332
+canvas.clientHeight = 1312
+for (const [clientX, clientY] of [[127,1244], [170,581], [510,-38]]) {
+  beginLock()
+  const at = {clientX, clientY}
+  mouse("pointerdown", 0, at)
+  move(clientX, clientY, 1, -6, 1)
+  assert.deepEqual(motion(), [1, 6])
+  assert.equal(released, 0)
+  mouse("pointerup", 0, at)
+  mouse("click", 0, at)
+  completeRelock()
+  now += clientX === 127 ? 4916 : 127
+  move(clientX, clientY, 0, 0)
+  move(clientX, clientY, -2461, 84)
+  assert.deepEqual(motion(), [0, 0])
+  move(clientX, clientY, 15, -1)
+  assert.deepEqual(motion(), [15, 1])
+  move(clientX, clientY, -2461, 84)
+  assert.deepEqual(motion(), [-2461, -84])
+  assert.equal(requests, 1)
+  mouse("pointerup", 0, at)
+  mouse("click", 0, at)
+  assert.equal(released, 1)
+  api.AbyssMode(0)
+  changeLock(false)
+  api.AbyssMode(1)
+  document.emit("pointerlockerror")
+  released = requests = 0
+  mouse("pointerdown")
+  mouse("pointerup", 0, at)
+  mouse("click", 0, at)
+  assert.equal(requests, 0)
+}
+for (const mode of [1, 2]) {
+  beginLock(mode)
+  for (const [dx,dy] of [[1571,-523],[1422,-1277]]) {
+    window.emit("resize")
+    move(740, 410, dx, dy)
+    assert.deepEqual(motion(), [0, 0])
+    move(740, 410, -12, 4)
+    assert.deepEqual(motion(), [-12, -4])
+    window.emit("resize")
+    move(740, 410, 2, -3)
+    assert.deepEqual(motion(), [2, 3])
+    move(740, 410, dx, dy)
+    assert.deepEqual(motion(), [dx, -dy])
+  }
+  for (const type of ["mousedown", "dragstart", "selectstart"]) {
+    let prevented = false
+    mouse(type, 0, {preventDefault() { prevented = true }})
+    assert.equal(prevented, true)
+    api.AbyssMode(0)
+    changeLock(false)
+    mouse(type, 0, {preventDefault() { throw new Error(type) }})
+    beginLock(mode)
+  }
+}
+
 console.log("Обработчик мыши проверен в режимах рубки и пловца.")

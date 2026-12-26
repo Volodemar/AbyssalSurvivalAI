@@ -76,7 +76,7 @@
 
   function event(type, source, error) {
     state = source
-    if (type === "lockJump" || type === "delayedJump") jumping = true
+    if (type === "lockJump" || type === "delayedJump" || type === "resizeJump" || type === "marginJump") jumping = true
     if (type === "mode") {
       jumping = false
       mode = state.mode
