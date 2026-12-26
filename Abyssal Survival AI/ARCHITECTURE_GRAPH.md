@@ -1,6 +1,6 @@
 # ARCHITECTURE_GRAPH
 
-> Сгенерировано: 2026-12-26T22:09:13
+> Сгенерировано: 2026-12-26T23:29:22
 > Скрипт: script_graph.py v1.0.0
 > Проект — Abyssal Survival AI
 

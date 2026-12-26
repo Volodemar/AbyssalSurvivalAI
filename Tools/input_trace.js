@@ -162,7 +162,7 @@
     movement[3] += Math.abs(e.movementY)
     movement[4]++
   })
-  for (const kind of ["pointerdown","pointerup","pointercancel","click","gotpointercapture","lostpointercapture"]) {
+  for (const kind of ["pointerdown","pointerup","pointercancel","click","auxclick","gotpointercapture","lostpointercapture"]) {
     watch(window, kind, e => {
       if (!mode || e.pointerType && e.pointerType !== "mouse") return
       if (kind !== "gotpointercapture" && kind !== "lostpointercapture") locate(e)

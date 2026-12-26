@@ -92,6 +92,8 @@ public sealed class CockpitController : MonoBehaviour
         int pressed = 0;
 #endif
         bool locked = DivePointer.Locked;
+        bool pressing = !captured && mouse.leftButton.wasPressedThisFrame;
+        Vector2 afterPress = pressing ? DivePointer.AfterPress : Vector2.zero;
         Vector2 movement = DivePointer.Turn(1f);
         bool outside = !locked && DivePointer.Outside;
         bool entered = DivePointer.TakeEntry();
@@ -122,24 +124,12 @@ public sealed class CockpitController : MonoBehaviour
             {
                 if (entered)
                     aim = Vector2.zero;
-                Vector2 size = DivePointer.ViewSize;
-                Vector2 spill = MovePointer(new Vector2(2f * movement.x / size.x, 2f * movement.y / size.y));
-                if (!locked)
-                    turn = Vector2.Scale(spill, new Vector2(220f, 140f));
+                turn = MoveAim(movement - afterPress, locked);
             }
         }
 
         CockpitControl target = outside || placing ? null : FindControl(Pointer);
-        if (captured)
-        {
-            if (IsLever(captured.ControlType))
-                Drag(movement.y / Mathf.Max(1f, DivePointer.ViewSize.y * .25f));
-            if (!mouse.leftButton.isPressed)
-                Release();
-            else if (captured.ControlType is Ascend or Descend)
-                captured.Press();
-        }
-        else if (mouse.leftButton.wasPressedThisFrame && target && Available(target.ControlType))
+        if (pressing && target && Available(target.ControlType))
         {
             captured = target;
             edgeSpeed = Vector2.zero;
@@ -147,8 +137,22 @@ public sealed class CockpitController : MonoBehaviour
             pressed = 1 + (int)target.ControlType;
 #endif
             Activate(target);
+            movement = afterPress;
+        }
+
+        if (captured)
+        {
+            if (IsLever(captured.ControlType))
+                Drag(movement.y / Mathf.Max(1f, DivePointer.ViewSize.y * .25f));
             if (!mouse.leftButton.isPressed)
                 Release();
+            else if (!pressing && captured.ControlType is (Ascend or Descend))
+                captured.Press();
+        }
+        else if (afterPress != Vector2.zero && !outside && !placing && !reset)
+        {
+            turn += MoveAim(afterPress, locked);
+            target = FindControl(Pointer);
         }
 
         foreach (var c in controls)
@@ -338,6 +342,13 @@ public sealed class CockpitController : MonoBehaviour
 
     private Vector2 LimitAim(Vector2 value) => new Vector2(
         Mathf.Clamp(value.x, -lookThreshold, lookThreshold), Mathf.Clamp(value.y, -lookThreshold, lookThreshold));
+
+    private Vector2 MoveAim(Vector2 movement, bool locked)
+    {
+        Vector2 size = DivePointer.ViewSize;
+        Vector2 spill = MovePointer(new Vector2(2f * movement.x / size.x, 2f * movement.y / size.y));
+        return locked ? Vector2.zero : Vector2.Scale(spill, new Vector2(220f, 140f));
+    }
 
     private Vector2 MovePointer(Vector2 offset)
     {

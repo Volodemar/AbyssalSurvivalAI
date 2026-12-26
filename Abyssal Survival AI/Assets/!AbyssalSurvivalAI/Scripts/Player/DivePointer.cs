@@ -17,6 +17,7 @@ public static class DivePointer
     public static bool TakeEntry() => AbyssInput(5) > 0;
     public static bool TakeRecenter() => AbyssInput(6) > 0;
     public static bool Placing => AbyssInput(9) > 0;
+    public static Vector2 AfterPress => new(AbyssInput(10), AbyssInput(11));
     public static Vector2 ViewSize => new(Mathf.Max(1f, AbyssInput(7)), Mathf.Max(1f, AbyssInput(8)));
 
     public static Vector2 SwimTurn(float sensitivity)
@@ -66,6 +67,7 @@ public static class DivePointer
     public static bool TakeEntry() => false;
     public static bool TakeRecenter() => false;
     public static bool Placing => false;
+    public static Vector2 AfterPress => Vector2.zero;
     public static Vector2 ViewSize => new(Screen.width, Screen.height);
 
     public static void SetMode(bool swimming, bool modal)

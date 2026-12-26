@@ -11,12 +11,15 @@ mergeInto(LibraryManager.library, {
       state = Module.abyssPointer = { mode: 0, pending: false, locked: false, pause: false, x: 0, y: 0, edge: false, pointer: null };
       state.clear = function() {
         state.x = state.y = state.buttons = 0;
+        state.press = null;
+        state.clickButton = null;
         state.edge = state.entered = state.trimEntry = state.recenter = state.placing = false;
         document.body.classList.remove("placing");
       };
       state.leave = function() {
         if (state.edge) return;
         state.edge = true;
+        state.press = null;
         state.x = state.y = 0;
       };
       state.enter = function() {
@@ -40,7 +43,10 @@ mergeInto(LibraryManager.library, {
           state.request();
           return;
         }
-        state.relock = { requested:false, until:performance.now() + 1500 };
+        var now = performance.now();
+        var watch = reason === "clickRelock" ?
+          { until:now + 750, last:now, first:true, x:state.sumX, y:state.sumY } : null;
+        state.relock = { requested:false, until:now + 1500, watch:watch };
         try {
           document.exitPointerLock();
         } catch (error) {
@@ -49,18 +55,20 @@ mergeInto(LibraryManager.library, {
       };
       state.finishRelock = function(success) {
         if (!state.relock) return;
+        var watch = state.relock.watch;
         state.relock = null;
-        if (!success && state.mode) state.pause = true;
+        if (success) state.clickWatch = watch;
+        else if (!watch && state.mode) state.pause = true;
         if (window.abyssInputTrace) window.abyssInputTrace.event(success ? "relocked" : "relockFailed", state);
       };
       state.sync = function() {
         var locked = document.pointerLockElement === canvas;
         if (state.locked !== locked) {
-          if (!locked && state.mode !== 0 && !state.repair && !state.relock) state.pause = true;
-          state.repair = false;
+          if (!locked && state.mode !== 0 && !state.relock) state.pause = true;
           state.locked = locked;
           state.resetTracking();
-          state.clear();
+          if (!state.relock) state.clear();
+          else state.edge = state.entered = state.trimEntry = false;
         }
         if (state.relock) {
           if (state.pause || !state.mode || document.hidden || !document.hasFocus() ||
@@ -128,11 +136,11 @@ mergeInto(LibraryManager.library, {
         } else if (e.target !== canvas) return;
         var captured = state.sync();
         state.buttons = e.buttons;
+        state.clickButton = e.isTrusted && !state.relock ? e.button : null;
+        if (state.mode === 1 && state.clickButton === 0)
+          state.press = { x:state.x, y:state.y };
+        if (captured && state.mode === 1 && e.button === 2) state.recenter = true;
         if (captured || state.relock) return;
-        if (e.isTrusted && e.button === 0 && state.locked && state.drifting) {
-          state.repair = true;
-          document.exitPointerLock();
-        }
         if (e.button === 2) {
           state.x = state.y = state.travel = 0;
           state.placing = true;
@@ -149,6 +157,7 @@ mergeInto(LibraryManager.library, {
       }, true);
       var finishPlacement = function(e) {
         if (e.pointerType === "mouse") state.buttons = e.buttons || 0;
+        if (e.type === "pointercancel") state.press = state.clickButton = null;
         if (!state.placing) return;
         if (e.type === "pointerup" && e.button === 2 && state.mode === 1 && !state.edge && state.travel < 5)
           state.recenter = true;
@@ -161,19 +170,22 @@ mergeInto(LibraryManager.library, {
         state.pointer = null;
         finishPlacement(e);
       });
-      window.addEventListener("click", function(e) {
-        if (state.mode === 0 || state.pause || e.button !== 0 || !e.isTrusted) return;
+      var finishClick = function(e) {
+        if (!e.isTrusted || e.button !== state.clickButton) return;
+        state.clickButton = null;
+        if (!state.mode || state.pause || state.relock || e.buttons) return;
         if (state.mode === 2) e.preventDefault();
         else {
           var bounds = canvas.getBoundingClientRect();
           if (e.target !== canvas || e.clientX < bounds.left || e.clientX >= bounds.right ||
               e.clientY < bounds.top || e.clientY >= bounds.bottom) return;
         }
-        if (state.sync()) {
-          var now = performance.now();
-          state.clickWatch = { until:now + 750, last:now, first:true };
-        } else state.request();
-      }, true);
+        state.sync();
+        if (state.locked) state.startRelock("clickRelock");
+        else if (e.button === 0) state.request();
+      };
+      window.addEventListener("click", finishClick, true);
+      window.addEventListener("auxclick", finishClick, true);
       var keepFocus = function(e) {
         if (state.mode === 2 && !state.pause) e.preventDefault();
       };
@@ -213,14 +225,17 @@ mergeInto(LibraryManager.library, {
           if (watch && (x || y)) {
             var now = performance.now();
             var step = Math.max(Math.abs(x), Math.abs(y));
-            var rest = Math.max(Math.abs(state.sumX), Math.abs(state.sumY));
+            var rest = Math.max(Math.abs(watch.x + state.sumX), Math.abs(watch.y + state.sumY));
             var reset = watch.first && step >= 512 && rest <= Math.min(32, step * .02);
             var delayed = now - watch.last >= 100 && step >= 1024 &&
               (Math.abs(x) > canvas.clientWidth || Math.abs(y) > canvas.clientHeight) &&
               rest <= Math.min(512, step * .1);
             if (now > watch.until || e.buttons) state.clickWatch = null;
             else if (reset || delayed) {
-              state.startRelock(reset ? "lockJump" : "delayedJump");
+              state.sumX -= x;
+              state.sumY -= y;
+              state.clickWatch = null;
+              if (window.abyssInputTrace) window.abyssInputTrace.event(reset ? "lockJump" : "delayedJump", state);
               return;
             } else {
               watch.last = now;
@@ -309,6 +324,11 @@ mergeInto(LibraryManager.library, {
     if (axis === 7) return Module.canvas.clientWidth;
     if (axis === 8) return Module.canvas.clientHeight;
     if (axis === 9) return state.placing ? 1 : 0;
+    if (axis === 10 || axis === 11) {
+      var direction = axis === 10 ? "x" : "y";
+      return state.press ? state[direction] - state.press[direction] : 0;
+    }
+    if (axis === 3) state.press = null;
     var name = axis === 2 ? "x" : "y";
     var amount = state[name];
     state[name] = 0;
