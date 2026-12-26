@@ -5,6 +5,8 @@ public sealed class WorldContentDefinition : ScriptableObject
 {
     [SerializeField] private GameObject[] plantPrefabs;
     [SerializeField] private GameObject[] reefPrefabs;
+    [SerializeField] private GameObject[] gardens;
+    public GameObject[] Gardens => gardens;
     [SerializeField] private GameObject chestPrefab;
     [SerializeField] private FishDefinition[] fishDefinitions;
     [SerializeField] private float chestCellSize = 150f;

@@ -44,7 +44,13 @@ public sealed class WorldContentGenerator : MonoBehaviour
     private readonly Dictionary<Cell, GameObject> chests = new Dictionary<Cell, GameObject>();
     private readonly HashSet<Cell> desiredCells = new HashSet<Cell>();
     private readonly List<Cell> removedCells = new List<Cell>();
+    private readonly Dictionary<Cell, GameObject> patrols = new();
+    private readonly Dictionary<Cell, GameObject> gardens = new();
+    private Vector2 lastCenter = Vector2.positiveInfinity;
+    private float nextSelection;
     private int seed;
+
+    public FishController Hunter { get; private set; }
 
     public bool IsInitialized { get; private set; }
     public ResourceCollectible StarterChest { get; private set; }
@@ -54,6 +60,8 @@ public sealed class WorldContentGenerator : MonoBehaviour
         foreach (var item in plants.Values)
             yield return item.GetComponent<ResourceCollectible>();
         foreach (var item in fishes.Values)
+            yield return item.GetComponent<ResourceCollectible>();
+        foreach (var item in patrols.Values)
             yield return item.GetComponent<ResourceCollectible>();
         foreach (var item in chests.Values)
             yield return item.GetComponent<ResourceCollectible>();
@@ -65,7 +73,7 @@ public sealed class WorldContentGenerator : MonoBehaviour
 
     public void Initialize()
     {
-        if (world == null || definition == null || definition.PlantPrefabs.Length == 0 || definition.FishDefinitions.Length < 10 || definition.ReefPrefabs.Length == 0 || player == null || definition.ChestPrefab == null)
+        if (world == null || definition == null || definition.PlantPrefabs.Length == 0 || definition.FishDefinitions.Length < 10 || definition.ReefPrefabs.Length == 0 || definition.Gardens.Length == 0 || player == null || definition.ChestPrefab == null)
         {
             Debug.LogError("Error: В WorldContentGenerator не назначены world, definition или префабы");
             return;
@@ -90,6 +98,10 @@ public sealed class WorldContentGenerator : MonoBehaviour
             plant.transform.position += localShift;
         foreach (GameObject fish in fishes.Values)
             fish.GetComponent<FishController>().Shift(localShift);
+        foreach (var patrol in patrols.Values)
+            patrol.GetComponent<FishController>().Shift(localShift);
+        foreach (var garden in gardens.Values)
+            garden.transform.position += localShift;
         foreach (GameObject chest in chests.Values)
             chest.transform.position += localShift;
         Rebuild();
@@ -101,12 +113,122 @@ public sealed class WorldContentGenerator : MonoBehaviour
         RebuildPlants();
         RebuildFishes();
         RebuildChests();
+        lastCenter = Vector2.positiveInfinity;
+    }
+
+    private void Update()
+    {
+        if (!IsInitialized || !player.IsInitialized || player.Paused)
+            return;
+        var observer = world.Observer.position;
+        var center = new Vector2(observer.x, observer.z) + world.WorldOffset;
+        if ((center - lastCenter).sqrMagnitude > 25f)
+        {
+            lastCenter = center;
+            PopulateNearby(center);
+        }
+        if (!player.InDanger)
+        {
+            Hunter = null;
+            return;
+        }
+        if (Hunter && Hunter.CanHunt && (Hunter.transform.position - observer).sqrMagnitude < 65f * 65f)
+            return;
+        Hunter = null;
+        if (Time.time < nextSelection)
+            return;
+        nextSelection = Time.time + .33f;
+        float nearest = 65f * 65f;
+        SelectHunter(fishes.Values, observer, ref nearest);
+        SelectHunter(patrols.Values, observer, ref nearest);
+    }
+
+    private void SelectHunter(Dictionary<Cell, GameObject>.ValueCollection group, Vector3 observer, ref float nearest)
+    {
+        foreach (var item in group)
+        {
+            float distance = (item.transform.position - observer).sqrMagnitude;
+            if (distance >= nearest || !item.TryGetComponent<FishController>(out var fish) || !fish.CanHunt)
+                continue;
+            nearest = distance;
+            Hunter = fish;
+        }
+    }
+
+    private void PopulateNearby(Vector2 center)
+    {
+        desiredCells.Clear();
+        const int stride = 74;
+        int px = Mathf.RoundToInt(center.x / stride);
+        int pz = Mathf.RoundToInt(center.y / stride);
+        for (int x = px - 3; x <= px + 3; x++)
+        for (int z = pz - 3; z <= pz + 3; z++)
+        {
+            Cell cell = new(x,z);
+            desiredCells.Add(cell);
+            if (patrols.ContainsKey(cell))
+                continue;
+            var species = definition.FishDefinitions[8];
+            Vector3 p = ToLocal(x * stride - 18, z * stride + 18);
+            p.y = world.SampleSurfaceHeight(p) + 10f;
+            var patrol = Instantiate(species.Prefab, p, Quaternion.identity, transform);
+            patrol.name = $"Patrol_{x}_{z}";
+            patrol.transform.localScale = Vector3.one * species.Scale;
+            patrol.GetComponent<FishController>().Initialize(species, world, player, species.MoveSpeed * 1.24f,
+                                                            9f, Value(x,z,88) * Mathf.PI * 2f);
+            ConfigureResource(patrol, $"Patrol:{x}:{z}", ResourceType.Fish, species.BiomassValue);
+            patrols.Add(cell, patrol);
+        }
+        if (Hunter && Hunter.Hunting)
+            foreach (var item in patrols)
+                if (item.Value == Hunter.gameObject)
+                    desiredCells.Add(item.Key);
+        RemoveMissing(patrols);
+
+        desiredCells.Clear();
+        const float spacing = 10f;
+        int cx = Mathf.FloorToInt(center.x / spacing);
+        int cz = Mathf.FloorToInt(center.y / spacing);
+        for (int x = cx - 8; x <= cx + 8; x++)
+        for (int z = cz - 8; z <= cz + 8; z++)
+        {
+            float ax = spacing * (x + .1f + .8f * Value(x,z,90));
+            float az = spacing * (z + .1f + .8f * Value(x,z,91));
+            if (Mathf.Abs(ax) < 10 && az > -10 && az < 18)
+                continue;
+            if ((new Vector2(ax,az) - center).sqrMagnitude <= 75 * 75)
+                PlaceGarden(new Cell(x,z), ax, az, Value(x,z,92) < .14f, Value(x,z,93) < .08f);
+        }
+        if (center.sqrMagnitude < 90 * 90)
+        {
+            PlaceGarden(new Cell(int.MinValue,0), 8.6f, 6.8f, true, true);
+            PlaceGarden(new Cell(int.MinValue,1), -5.7f, 8.5f, true, true);
+            PlaceGarden(new Cell(int.MinValue,2), -8.5f, .8f, false, false);
+            PlaceGarden(new Cell(int.MinValue,3), 4.5f, 16f, false, true);
+        }
+        RemoveMissing(gardens);
+    }
+
+    private void PlaceGarden(Cell cell, float ax, float az, bool horses, bool shoal)
+    {
+        desiredCells.Add(cell);
+        if (gardens.ContainsKey(cell))
+            return;
+        var p = ToLocal(ax,az);
+        p.y = world.SampleSurfaceHeight(p) - .07f;
+        float phase = Value(cell.X, cell.Z, 94) * 6.28f;
+        var prefab = horses ? definition.Gardens[0] : definition.Gardens[Hash(cell.X, cell.Z, 95) % definition.Gardens.Length];
+        var garden = Instantiate(prefab, p, Quaternion.Euler(0, phase * 57.296f, 0), transform);
+        garden.transform.localScale = Vector3.one * Mathf.Lerp(.84f,1.44f,Value(cell.X,cell.Z,96));
+        if (horses || shoal)
+            garden.GetComponent<ReefSchool>().Initialize(player, world, horses, shoal, phase);
+        gardens.Add(cell, garden);
     }
 
     private void RebuildReefs()
     {
         desiredCells.Clear();
-        const float spacing = 52f;
+        const float spacing = 37f;
         GetCellBounds(spacing, out int minX, out int maxX, out int minZ, out int maxZ);
         for (int z = minZ; z <= maxZ; z++)
         for (int x = minX; x <= maxX; x++)

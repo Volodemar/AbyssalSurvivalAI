@@ -1,0 +1,4 @@
+interface:
+  display_name: "Пауза и указатель"
+  short_description: "Проверить паузу и захват указателя в WebGL"
+  default_prompt: "Используй $unity-pointer-pause для проверки мыши и паузы в Abyssal Survival AI."

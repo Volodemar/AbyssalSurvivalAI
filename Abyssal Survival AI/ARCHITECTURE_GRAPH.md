@@ -1,6 +1,6 @@
 # ARCHITECTURE_GRAPH
 
-> Сгенерировано: 2026-12-26T15:22:19
+> Сгенерировано: 2026-12-26T16:21:34
 > Скрипт: script_graph.py v1.0.0
 > Проект — Abyssal Survival AI
 
@@ -8,28 +8,29 @@
 
 ## Сводка
 
-- Классов: **38**
-  - MonoBehaviour: 24
-  - Plain: 8
+- Классов: **44**
+  - MonoBehaviour: 26
+  - Plain: 12
   - ScriptableObject: 5
   - Editor: 1
 - Интерфейсов: **0**
 - Структур: **1**
 - Сцен (.unity): **4**
-- Префабов с пользовательскими скриптами: **25** из 34
+- Префабов с пользовательскими скриптами: **29** из 38
 - Полей `[Inject]`: **0**
 - Синглтонов (`static Instance`): **1**
-- Шейдеров: **23** (17 .shader, 2 .hlsl, 0 .compute, 4 .shadergraph)
+- Шейдеров: **25** (19 .shader, 2 .hlsl, 0 .compute, 4 .shadergraph)
 
 ## Структура проекта
 
 Подсчёт файлов по top-level папкам `Assets/`. Колонки: cs, shader+hlsl, prefab, unity, asset, mat, всего.
 
-- `Assets/!AbyssalSurvivalAI/` — cs:35 sh:4 prefab:34 unity:3 asset:19 mat:28 всего:123
-  - `Assets/!AbyssalSurvivalAI/Materials/` — cs:0 sh:0 prefab:0 unity:0 asset:0 mat:27 всего:27
-  - `Assets/!AbyssalSurvivalAI/Prefabs/` — cs:0 sh:0 prefab:34 unity:0 asset:0 mat:0 всего:34
-  - `Assets/!AbyssalSurvivalAI/Scripts/` — cs:32 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:32
+- `Assets/!AbyssalSurvivalAI/` — cs:39 sh:6 prefab:38 unity:3 asset:19 mat:31 всего:136
+  - `Assets/!AbyssalSurvivalAI/Materials/` — cs:0 sh:0 prefab:0 unity:0 asset:0 mat:30 всего:30
+  - `Assets/!AbyssalSurvivalAI/Prefabs/` — cs:0 sh:0 prefab:38 unity:0 asset:0 mat:0 всего:38
+  - `Assets/!AbyssalSurvivalAI/Scripts/` — cs:35 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:35
   - `Assets/!AbyssalSurvivalAI/Settings/` — cs:0 sh:0 prefab:0 unity:0 asset:19 mat:1 всего:20
+  - `Assets/!AbyssalSurvivalAI/Shaders/` — cs:0 sh:6 prefab:0 unity:0 asset:0 mat:0 всего:6
 - `Assets/Readme.asset/` — cs:0 sh:0 prefab:0 unity:0 asset:1 mat:0 всего:1
 - `Assets/Scenes/` — cs:0 sh:0 prefab:0 unity:1 asset:0 mat:0 всего:1
 - `Assets/Settings/` — cs:0 sh:0 prefab:0 unity:0 asset:7 mat:0 всего:7
@@ -38,10 +39,12 @@
 
 ## Шейдеры
 
-### `Assets/!AbyssalSurvivalAI/Shaders/` (4)
+### `Assets/!AbyssalSurvivalAI/Shaders/` (6)
 - `Assets/!AbyssalSurvivalAI/Shaders/Ocean.hlsl`
 - `Assets/!AbyssalSurvivalAI/Shaders/Reef.shader`
+- `Assets/!AbyssalSurvivalAI/Shaders/SafeField.shader`
 - `Assets/!AbyssalSurvivalAI/Shaders/Seafloor.shader`
+- `Assets/!AbyssalSurvivalAI/Shaders/Steel.shader`
 - `Assets/!AbyssalSurvivalAI/Shaders/WaterColumn.shader`
 
 ### `Assets/TextMesh Pro/Shaders/` (19)
@@ -74,8 +77,11 @@
 - **GameManager** — 10 (`.Instance`×9, сцен×1)
 - **GameData** — 6 (static×6)
 - **SaveService** — 4 (static×4)
+- **DivePointer** — 3 (static×3)
 - **SceneLoader** — 3 (static×2, сцен×1)
+- **ReefSchool** — 3 (префабов×3)
 - **UIManager** — 2 (сцен×2)
+- **UIWindowPause** — 2 (сцен×1, префабов×1)
 - **UIWindowModule** — 2 (сцен×1, префабов×1)
 - **UIWindowMainMenu** — 2 (сцен×1, префабов×1)
 - **UIWindowLoading** — 2 (сцен×1, префабов×1)
@@ -91,9 +97,6 @@
 - **PlayerController** — 1 (сцен×1)
 - **LevelController** — 1 (сцен×1)
 - **InteractionController** — 1 (сцен×1)
-- **DiveFeedback** — 1 (сцен×1)
-- **SwimmerHUD** — 1 (префабов×1)
-- **ModuleSlot** — 1 (префабов×1)
 
 ## Иерархия наследования
 
@@ -112,6 +115,7 @@
   - ModuleController
   - ModuleSlot
   - PlayerController
+  - ReefSchool
   - ResourceCollectible
   - SceneLoader
   - SurvivalController
@@ -122,6 +126,7 @@
     - UIWindowLoading
     - UIWindowMainMenu
     - UIWindowModule
+    - UIWindowPause
   - WorldContentGenerator
   - WorldController
 
@@ -135,7 +140,7 @@
 - *Editor* (внешний)
   - ReadmeEditor
 
-**Классы без базы и без наследников (8):** AbyssalBuild, AbyssalChecks, AbyssalTextures, GameData, SaveGameData, SaveService, SceneNames, Section
+**Классы без базы и без наследников (12):** AbyssalBuild, AbyssalChecks, AbyssalReefs, AbyssalTextures, DivePointer, GameData, Layout, Rock, SaveGameData, SaveService, SceneNames, Section
 
 ## Менеджеры, контроллеры, системы, сервисы
 
@@ -167,6 +172,7 @@
 
 - **GameData** ← 6: BathyscapheController, ModuleController, PlayerController, SurvivalController, WorldContentGenerator, WorldController
 - **SaveService** ← 4: BathyscapheController, GameManager, PlayerController, WorldController
+- **DivePointer** ← 3: PlayerController, SwimmerController, SwimmerHUD
 - **SceneLoader** ← 2: GameManager, LevelController
 
 ## Синглтоны и доступ через `.Instance`
@@ -181,7 +187,7 @@
 
 ## Скрипты в сценах (.unity)
 
-- `Assets/!AbyssalSurvivalAI/Scenes/Game.unity` (14): BathyscapheController, CockpitController, DiveFeedback, InteractionController, LevelController, ModuleController, PlayerController, SurvivalController, SwimmerController, UIManager, UIWindow, UIWindowModule и ещё 2
+- `Assets/!AbyssalSurvivalAI/Scenes/Game.unity` (15): BathyscapheController, CockpitController, DiveFeedback, InteractionController, LevelController, ModuleController, PlayerController, SurvivalController, SwimmerController, UIManager, UIWindow, UIWindowModule и ещё 3
 - `Assets/!AbyssalSurvivalAI/Scenes/MainMenu.unity` (2): UIManager, UIWindowMainMenu
 - `Assets/!AbyssalSurvivalAI/Scenes/Preload.unity` (3): GameManager, SceneLoader, UIWindowLoading
 
@@ -193,6 +199,7 @@
 
 - **FishController, ResourceCollectible** (15): `!AbyssalSurvivalAI/Prefabs/Fish/` → BlueTang, Butterflyfish, Clownfish, Grouper, Lionfish, Ray, ReefFishAngel, ReefFishBlue, ReefFishGold, Shark · `!AbyssalSurvivalAI/Prefabs/World/Fish/` → Ray, ReefFishAngel и ещё 3
 - **ResourceCollectible** (4): `!AbyssalSurvivalAI/Prefabs/World/Plants/` → CoralViolet, KelpEmerald, KelpTeal, SeaGrassGold
+- **ReefSchool** (3): `!AbyssalSurvivalAI/Prefabs/World/` → Anemones, Nursery, Seagrass
 
 Одиночные наборы, по папкам:
 
@@ -201,6 +208,7 @@
 - UIWindowLoading: UIWindowLoading
 - UIWindowMainMenu: UIWindowMainMenu
 - UIWindowModule: UIWindowModule
+- UIWindowPause: UIWindowPause
 **`!AbyssalSurvivalAI/Prefabs/Vehicles/`**
 - Bathyscaphe: BathyscapheController, CockpitControl, CockpitController, ModuleController, ModuleSlot
 **`!AbyssalSurvivalAI/Prefabs/World/`**
@@ -213,3 +221,7 @@
 Editor/Tests папки исключены.
 
 - **обычные классы** (1): Section
+
+## Большие файлы (> 500 строк)
+
+- `Assets/!AbyssalSurvivalAI/Scripts/World/WorldContentGenerator.cs` — 552 строк (главный класс: WorldContentGenerator)

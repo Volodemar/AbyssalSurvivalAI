@@ -1,0 +1,220 @@
+{
+  "rocks": [
+    {
+      "reef": "ReefGarden",
+      "x": -0.312,
+      "y": 0.892,
+      "z": -0.0,
+      "width": 5.928,
+      "height": 3.57,
+      "depth": 4.602
+    },
+    {
+      "reef": "ReefGarden",
+      "x": 2.2922,
+      "y": 0.2482,
+      "z": -2.2985,
+      "width": 4.1241,
+      "height": 1.791,
+      "depth": 3.2016
+    },
+    {
+      "reef": "ReefGarden",
+      "x": -0.4854,
+      "y": 0.389,
+      "z": 3.2851,
+      "width": 3.7398,
+      "height": 2.1802,
+      "depth": 2.9033
+    },
+    {
+      "reef": "ReefGarden",
+      "x": -2.178,
+      "y": 0.7181,
+      "z": -2.6271,
+      "width": 3.122,
+      "height": 3.0895,
+      "depth": 2.4236
+    },
+    {
+      "reef": "ReefGarden",
+      "x": 5.0211,
+      "y": 0.8839,
+      "z": 0.9216,
+      "width": 3.5082,
+      "height": 3.5476,
+      "depth": 2.7235
+    },
+    {
+      "reef": "ReefGarden",
+      "x": -1.9365,
+      "y": 0.8697,
+      "z": 1.0959,
+      "width": 4.0463,
+      "height": 3.5083,
+      "depth": 3.1412
+    },
+    {
+      "reef": "ReefGarden",
+      "x": 1.0447,
+      "y": 0.5509,
+      "z": -4.6805,
+      "width": 4.0776,
+      "height": 2.6276,
+      "depth": 3.1655
+    },
+    {
+      "reef": "ReefGarden",
+      "x": 1.4248,
+      "y": 0.2026,
+      "z": 3.07,
+      "width": 3.2035,
+      "height": 1.6651,
+      "depth": 2.4869
+    },
+    {
+      "reef": "ReefPinnacle",
+      "x": -0.312,
+      "y": 2.83,
+      "z": -0.0,
+      "width": 5.928,
+      "height": 8.925,
+      "depth": 4.602
+    },
+    {
+      "reef": "ReefPinnacle",
+      "x": 1.3448,
+      "y": 0.7653,
+      "z": -1.4016,
+      "width": 3.5206,
+      "height": 3.2199,
+      "depth": 2.7331
+    },
+    {
+      "reef": "ReefPinnacle",
+      "x": -0.5565,
+      "y": 0.4301,
+      "z": 3.9932,
+      "width": 3.9101,
+      "height": 2.2938,
+      "depth": 3.0355
+    },
+    {
+      "reef": "ReefPinnacle",
+      "x": -2.5345,
+      "y": 0.0474,
+      "z": -3.0333,
+      "width": 3.98,
+      "height": 1.2363,
+      "depth": 3.0897
+    },
+    {
+      "reef": "ReefPinnacle",
+      "x": 3.4037,
+      "y": 0.2115,
+      "z": 0.6412,
+      "width": 4.1461,
+      "height": 1.6897,
+      "depth": 3.2187
+    },
+    {
+      "reef": "ReefPinnacle",
+      "x": -1.9663,
+      "y": 0.267,
+      "z": 1.1571,
+      "width": 2.7848,
+      "height": 1.8432,
+      "depth": 2.1619
+    },
+    {
+      "reef": "ReefPinnacle",
+      "x": 1.095,
+      "y": 0.6883,
+      "z": -4.7971,
+      "width": 3.7183,
+      "height": 3.0072,
+      "depth": 2.8865
+    },
+    {
+      "reef": "ReefPinnacle",
+      "x": 1.1344,
+      "y": 0.21,
+      "z": 2.586,
+      "width": 3.9488,
+      "height": 1.6856,
+      "depth": 3.0655
+    },
+    {
+      "reef": "ReefTerrace",
+      "x": -0.312,
+      "y": 1.348,
+      "z": -0.0,
+      "width": 5.928,
+      "height": 4.83,
+      "depth": 4.602
+    },
+    {
+      "reef": "ReefTerrace",
+      "x": 2.6264,
+      "y": 0.8692,
+      "z": -2.5677,
+      "width": 3.3589,
+      "height": 3.507,
+      "depth": 2.6076
+    },
+    {
+      "reef": "ReefTerrace",
+      "x": -0.5484,
+      "y": 0.3288,
+      "z": 3.6589,
+      "width": 4.3143,
+      "height": 2.0138,
+      "depth": 3.3493
+    },
+    {
+      "reef": "ReefTerrace",
+      "x": -2.8582,
+      "y": 0.4913,
+      "z": -3.4234,
+      "width": 4.4487,
+      "height": 2.4628,
+      "depth": 3.4536
+    },
+    {
+      "reef": "ReefTerrace",
+      "x": 3.6909,
+      "y": 0.795,
+      "z": 0.6902,
+      "width": 3.9431,
+      "height": 3.3019,
+      "depth": 3.0611
+    },
+    {
+      "reef": "ReefTerrace",
+      "x": -3.8397,
+      "y": 0.319,
+      "z": 2.3322,
+      "width": 3.2651,
+      "height": 1.9868,
+      "depth": 2.5347
+    },
+    {
+      "reef": "ReefTerrace",
+      "x": 0.4866,
+      "y": 0.6899,
+      "z": -2.4812,
+      "width": 3.4387,
+      "height": 3.0116,
+      "depth": 2.6695
+    },
+    {
+      "reef": "ReefTerrace",
+      "x": 0.8784,
+      "y": 0.8362,
+      "z": 2.0543,
+      "width": 3.5701,
+      "height": 3.416,
+      "depth": 2.7715
+    }
+  ]
+}

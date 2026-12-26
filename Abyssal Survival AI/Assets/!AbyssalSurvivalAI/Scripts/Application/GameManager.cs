@@ -47,6 +47,12 @@ public sealed class GameManager : MonoBehaviour
         return SaveService.TryLoad();
     }
 
+    public void ReturnToMenu()
+    {
+        if (!sceneLoader.IsLoading)
+            sceneLoader.LoadScene(SceneNames.MainMenu);
+    }
+
     public void StartNewGame()
     {
         if (SceneLoader.IsLoading)

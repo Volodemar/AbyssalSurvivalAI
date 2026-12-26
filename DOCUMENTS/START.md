@@ -34,6 +34,7 @@
 | Покупка модулей батискафа | `GAME.md`: модули, UI и данные | `unity-bathyscaphe-modules` |
 | Десять скелетных видов рыб | `GAME.md`: рыбы и мир | `unity-fish-content` |
 | Контроль механик в редакторе | `CHECKS.md` | `unity-game-checks` |
+| Пауза, курсор и захват в WebGL | `GAME.md`, `ARCHITECTURE.md` | `unity-pointer-pause` |
 | Финальная проверка WebGL | `GAME.md`: техническая основа и цикл | `unity-webgl-release` |
 | Выбор источника, импорт текстур, материалов URP и оформление меню | `ARCHITECTURE.md`, `ART.md`, `GAME.md` | `unity-textures` |
 | Создание, изменение и проверка связанных префабов и экземпляров сцен | `ARCHITECTURE.md`, `ART.md`, `GAME.md` | `unity-prefabs` |

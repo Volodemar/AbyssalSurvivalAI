@@ -16,6 +16,7 @@ public sealed class SwimmerHUD : MonoBehaviour
     [SerializeField] private Image oxygen;
     [SerializeField] private Image hunger;
     [SerializeField] private TMP_Text hungerText;
+    [SerializeField] private TMP_Text protection;
     [SerializeField] private TMP_Text modeText;
     [SerializeField] private TMP_Text hint;
     [SerializeField] private GameObject helmHint;
@@ -32,7 +33,7 @@ public sealed class SwimmerHUD : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (!player.IsInitialized || !modules.IsInitialized)
+        if (!player.IsInitialized || !modules.IsInitialized || player.Paused)
             return;
         var life = player.Survival;
         bool swimming = player.IsSwimming;
@@ -58,6 +59,13 @@ public sealed class SwimmerHUD : MonoBehaviour
                 telemetry.SetText("{0:1} м/с     Курс {1}°", hull.Velocity.magnitude, Mathf.Round(hull.Yaw) % 360f);
         }
 
+        protection.transform.parent.gameObject.SetActive(swimming);
+        if (swimming)
+        {
+            protection.color = player.Protected ? safe : danger;
+            protection.SetText(player.Protected ? "В ЗАЩИТЕ    •    До границы {0} м" : "ВНЕ ЗАЩИТЫ    •    До поля {0} м",
+                               Mathf.Ceil(Mathf.Abs(player.SafeMargin)));
+        }
         modeText.text = !swimming ? "[TAB]   Выйти в воду" :
             player.CanReturn ? "[TAB]   В кабину" : life.Boosting ? "Ускорение   /   O2 ×2" :
             life.Hunger <= 0f ? "Голод   /   Нет ускорения" : "[SHIFT]   Ускориться";
@@ -68,6 +76,8 @@ public sealed class SwimmerHUD : MonoBehaviour
             tip = "[W]   К сундуку      [E]   Открыть вблизи";
         if (!swimming && !string.IsNullOrEmpty(cockpit.Hint))
             tip = cockpit.Hint;
+        if (swimming && !player.Paused && !DivePointer.Locked)
+            tip = "Мышь от центра   Поворот      Щелчок   Захват";
         hint.text = tip;
         hint.gameObject.SetActive(!swimming || !hovering);
 

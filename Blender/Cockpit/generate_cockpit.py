@@ -154,24 +154,23 @@ def front_window_frame():
     for index in range(33):
         angle = math.pi * index / 32
         points.append((2.08 * math.cos(angle), 2.1, -0.34 + 2.04 * math.sin(angle)))
-    arc("FrontWindowFrame",2.1,2.08,2.04,.082,console_mat,True,-.34)
+    arc("FrontWindowFrame",2.1,2.08,2.04,.119,black_mat,True,-.34)
     for index in range(len(points) - 1):
         a,b = points[index:index+2]
-        cylinder("RimInlay",(a[0],a[1]-.078,a[2]),(b[0],b[1]-.078,b[2]),.014,glow if index%8 in (1,2) else brass,8)
-        if index%2==0:
-            cylinder("RimBolt",(a[0],a[1]-.076,a[2]),(a[0],a[1]-.106,a[2]),.032,metal_mat,6)
+        cylinder("RimInlay",(a[0],a[1]-.116,a[2]),(b[0],b[1]-.116,b[2]),.047,metal_mat,8)
+        cylinder("RimBolt",(a[0],a[1]-.133,a[2]),(a[0],a[1]-.176,a[2]),.035,black_mat,6)
+        cylinder("RimBolt",(a[0],a[1]-.161,a[2]),(a[0],a[1]-.184,a[2]),.022,metal_mat,6)
     for side in (-1,1):
-        for i in [3,7,10]:
+        for i in [3,8]:
             x,y,z=points[i]
-            cylinder("CabinRafter",(side*x,y,z),(side*x*.98,.28,z),.054,console_mat)
-        cube("Wing",(side*1.52,1.52,-.092),(1.2,.37,.45),console_mat,.066)
-        cube("WingTrim",(side*1.52,1.299,-.085),(1.2,.04,.055),brass,.012)
+            cube("CabinRafter",(side*x,1.12,z),(.145,1.98,.14),console_mat,.009)
+            cube("CabinSeam",(side*(x-.077),1.12,z),(.012,1.93,.028),metal_mat,.003)
+            for k in range(4):
+                cube("CabinClip",(side*x,.48+.43*k,z),(.169,.047,.165),black_mat,.005)
+        cube("Wing",(side*1.52,1.52,-.092),(1.2,.37,.45),console_mat,.008)
         cube("PanelPost",(side*1.187,1.965,.267),(.186,.148,.36),console_mat,.023)
         cube("InstrumentPost",(side*1.743,1.59,.182),(.123,.127,.29),console_mat,.023)
         cylinder("Guard",(side*2.08,2.1,-.34),(side*1.36,1.48,-.296),.093,console_mat)
-        for j in range(7):
-            cube("TrimLight",(side*(.139+j*.138),1.566,-.272),(.083,.098,.021),glow if j<3 else brass,.005)
-
 
 
 safety = material("EnamelOrange", (.97,.207,.022),.23,.33)
@@ -229,8 +228,8 @@ for index, y in enumerate((-2.25, -0.75)):
     ring(f"CabinRib_{index}", y, 2.06, 1.51, 0.055, metal_mat)
 front_window_frame()
 
-cube("Console", (0.0, 1.25, -0.68), (3.1, 0.85, 0.5), console_mat, 0.08)
-cube("ConsoleTop", (0.0, 1.22, -0.39), (3.0, 0.75, 0.1), inside_mat, 0.035)
+cube("Console", (0.0, 1.25, -0.68), (3.1, 0.85, 0.5), console_mat, 0.009)
+cube("ConsoleTop", (0.0, 1.22, -0.39), (3.0, 0.75, 0.1), console_mat, 0.006)
 cube("ControlRail",(0,1.61,-.3),(2.3,.12,.17),console_mat,.026)
 for x in (-.64,-.32,.32,.64):
     for k in range(4):
@@ -254,16 +253,19 @@ def make_lever(side, x, mat):
     bpy.context.view_layer.update()
     direction = -1.0 if side == "Left" else 1.0
     parts = [
-        cylinder(f"Lever{side}Stem", (x, 1.1, -0.28), (x, 1.1, 0.35), 0.055, metal_mat),
-        cylinder(f"Lever{side}Grip", (x, 1.1, 0.35), (x + direction * 0.38, 1.1, 0.35), 0.085, mat),
+        cylinder(f"Lever{side}Stem", (x, 1.1, -0.28), (x, 1.1, 0.35), 0.039, metal_mat),
+        cylinder(f"Lever{side}Grip", (x, 1.1, 0.35), (x + direction * 0.38, 1.1, 0.35), 0.075, black_mat),
         sphere(f"Lever{side}Base", (x, 1.1, -0.28), (0.13, 0.13, 0.08), console_mat),
     ]
+    for j in range(12):
+        x1=x+direction*(.029+.028*j)
+        parts.append(cylinder("GripRing",(x1,1.1,.35),(x1+direction*.009,1.1,.35),.079,mat if j in (0,1,10,11) else console_mat,20))
+    parts.append(cylinder("GripEnd",(x+direction*.37,1.1,.35),(x+direction*.411,1.1,.35),.077,metal_mat,20))
     for j in range(6):
-        x1=x+direction*(.039+.059*j)
-        parts.append(cylinder("GripRing",(x1,1.1,.35),(x1+direction*.019,1.1,.35),.09,console_mat,20))
-    parts.append(cylinder("GripEnd",(x+direction*.37,1.1,.35),(x+direction*.411,1.1,.35),.091,mat,20))
-    for j in range(3):
-        parts.append(cylinder("StemBand",(x,1.1,-.042+.084*j),(x,1.1,.003+.084*j),.063,black_mat))
+        parts.append(cylinder("StemBand",(x,1.1,-.22+.031*j),(x,1.1,-.2+.031*j),.11-.009*j,black_mat))
+    parts.append(cylinder("Mark",(x,1.1,.22),(x,1.1,.285),.05,mat))
+    parts.append(cube("Joint",(x,1.1,.35),(.126,.143,.156),console_mat,.011))
+    parts.append(cylinder("JointScrew",(x,1.02,.35),(x,1.004,.35),.037,metal_mat,6))
     bpy.context.view_layer.update()
     for part in parts:
         world_matrix = part.matrix_world.copy()
@@ -273,8 +275,10 @@ def make_lever(side, x, mat):
 
 make_lever("Left", -0.32, left_mat)
 make_lever("Right", 0.32, right_mat)
-cylinder("StopBase", (0.65, 1.15, -0.18), (0.65, 1.15, -0.05), 0.19, console_mat)
-cylinder("StopButton", (0.65, 1.15, -0.05), (0.65, 1.15, 0.08), 0.15, stop_mat)
+cylinder("StopBase", (0.65, 1.15, -0.18), (0.65, 1.15, -0.05), 0.17, black_mat,32)
+cylinder("StopButton", (0.65, 1.15, -0.05), (0.65, 1.15, 0.08), 0.128, stop_mat,32)
+cylinder("StopCollar",(.65,1.15,-.06),(.65,1.15,-.039),.164,brass,32)
+cylinder("StopCap",(.65,1.15,.046),(.65,1.15,.078),.138,stop_mat,32)
 
 sphere("PlayerHips", (0.0, -0.83, -0.37), (0.42, 0.28, 0.25), suit_mat)
 sphere("PlayerTorso", (0.0, -0.83, 0.03), (0.44, 0.28, 0.58), suit_mat)
@@ -284,12 +288,12 @@ sphere("PlayerVisor", (0.0, -0.61, 0.86), (0.22, 0.055, 0.13), black_mat)
 
 for side, sign in (("Left", -1.0), ("Right", 1.0)):
     shoulder = (sign * 0.38, -0.8, 0.3)
-    elbow = (sign * 0.48, -0.2, 0.02)
-    hand = (sign * 0.32, 0.78, -0.05)
+    elbow = (sign * 0.55, -0.21, -0.25)
+    hand = (sign * 0.32, 0.51, -0.49)
     cylinder(f"Player{side}UpperArm", shoulder, elbow, 0.11, suit_mat)
     sphere(f"Player{side}Elbow", elbow, (0.12, 0.12, 0.12), suit_mat)
     cylinder(f"Player{side}Forearm", elbow, hand, 0.09, suit_mat)
-    sphere(f"Player{side}Hand", hand, (0.1, 0.14, 0.08), skin_mat)
+    sphere(f"Player{side}Hand", hand, (0.1, 0.14, 0.08), black_mat)
     hip = (sign * 0.24, -0.72, -0.43)
     knee = (sign * 0.27, -0.05, -0.75)
     foot = (sign * 0.28, 0.32, -1.14)

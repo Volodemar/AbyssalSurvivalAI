@@ -33,7 +33,7 @@ public sealed class InteractionController : MonoBehaviour
 
     private void Update()
     {
-        if (player == null || !player.IsInitialized || !player.IsSwimming)
+        if (player == null || !player.IsInitialized || player.InputBlocked || !player.IsSwimming)
         {
             SetTarget(null, null);
             return;
@@ -45,6 +45,8 @@ public sealed class InteractionController : MonoBehaviour
         if (Physics.Raycast(ray, out RaycastHit hit, interactionDistance, ~0, QueryTriggerInteraction.Collide))
         {
             target = hit.collider.GetComponentInParent<ResourceCollectible>();
+            if (target && target.IsCollected)
+                target = null;
             if (target == null)
                 module = hit.collider.GetComponentInParent<ModuleSlot>();
         }

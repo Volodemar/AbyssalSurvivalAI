@@ -52,6 +52,12 @@ public static class AbyssalBuild
                             "Проверьте приборы и их триггеры.");
                     Require(components.OfType<SwimmerHUD>().Single().GetComponentInChildren<Button>(true) == null,
                             "Действия в кабине выполняются приборами.");
+                    var pause = components.OfType<UIWindowPause>().Single();
+                    Require(pause.GetComponentsInChildren<Button>(true).Length == 2 &&
+                                !pause.gameObject.activeSelf, "Проверьте окно паузы.");
+                    Require(components.OfType<BathyscapheController>().Single().transform.Find("SafeField")
+                                .TryGetComponent<MeshRenderer>(out var field) && field.sharedMaterial,
+                            "Отсутствует граница защиты.");
                     var slots = components.OfType<ModuleSlot>().ToArray();
                     Require(slots.Length == 6 && slots.All(s => s.Definition && s.Definition.Prefab) &&
                                 slots.Select(s => s.Definition.Id).Distinct().Count() == slots.Length,
@@ -67,7 +73,8 @@ public static class AbyssalBuild
         var world =
             AssetDatabase.LoadAssetAtPath<WorldContentDefinition>(Root + "Settings/WorldContentDefinition.asset");
         Require(world.ChestPrefab && world.PlantPrefabs.All(p => p) && world.ReefPrefabs.Length > 0 &&
-                    world.ReefPrefabs.All(p => p),
+                    world.ReefPrefabs.All(p => p && p.GetComponentInChildren<BoxCollider>()) &&
+                    world.Gardens.Length > 0 && world.Gardens.All(p => p && p.GetComponent<ReefSchool>()),
                 "Неполный набор префабов мира.");
         Require(world.FishDefinitions.Length >= 10 &&
                     world.FishDefinitions.All(f => f && f.Prefab &&
@@ -79,7 +86,8 @@ public static class AbyssalBuild
         PlayerSettings.WebGL.template = "PROJECT:Abyssal";
         const string output = "Builds/docs";
         var report = BuildPipeline.BuildPlayer(scenes, output, BuildTarget.WebGL, BuildOptions.None);
-        Require(report.summary.result == BuildResult.Succeeded, report.summary.result.ToString());
+        Require(report.summary.result == BuildResult.Succeeded && report.summary.totalErrors == 0,
+                $"Результат сборки {report.summary.result}, ошибок {report.summary.totalErrors}");
         File.WriteAllText(Path.Combine(output, ".nojekyll"), "");
         Debug.Log(
             $"[WebGL] {report.summary.totalSize} байт, ошибок {report.summary.totalErrors}, предупреждений {report.summary.totalWarnings}");

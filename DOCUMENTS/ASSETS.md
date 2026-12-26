@@ -9,6 +9,9 @@
 | `Textures/Mote.png`, `Gauge.png` | Радиальная альфа 32×32 и сплошной спрайт 8×8. Тот же генератор | Plankton.mat для взвеси и частиц золота, заполнение шкал O2 и сытости |
 | `Models/World`, `Models/Modules`, `Models/Fish` | Авторская геометрия и цвета вершин из [генераторов Blender](../Blender/README.md) | Материалы Reef, Kelp, Fish, Equipment, Treasure и Keys используют Abyss/Reef. sRGB-цвет FBX преобразуется в шейдере |
 | `Models/BathyscapheCockpit.fbx` | Собственный Blender-исходник на основе исходной [схемы](REFERENCES/CockpitScheme.png) | Вложенный корпус в Bathyscaphe, материалы Sub_* на URP/Lit по именам частей |
+| `Models/Modules/Bridge.fbx` | Авторская геометрия из generate_bridge.py. Цвет металла, риски, тумблеры и лампы в вершинах. Процедурный рисунок на стали | InstrumentBank, материал Steel, шейдер Abyss/Steel. Стрелки отдельно от шкал |
+| `Models/World/Shoal.fbx` и Nursery, Seagrass, Anemones | Авторская геометрия generate_world_content.py. Мелкая рыба и морской конёк используют отдельные сетки в одном FBX | WorldContentDefinition → Gardens → ReefSchool. Scales с инстансингом, Reef для сада |
+| `Materials/SafeField.mat` | Прозрачный процедурный шейдер SafeField | Сфера в префабе батискафа, радиус задаёт PlayerController |
 | `Audio/*.wav` | Авторский синтез PCM mono 24 кГц, 16 бит, seed 137. Запуск из корня `python3 -B Tools/generate_sounds.py` | Water — фон, Switch — приборы, Bubbles — награда, Warning — опасность. Привязка в Game через DiveFeedback |
 | LiberationSans SDF | Существующие ресурсы TextMesh Pro проекта, включая кириллический fallback | uGUI и 3D-надписи на клавишах |
 

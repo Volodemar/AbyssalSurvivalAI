@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+[DefaultExecutionOrder(-100)]
 public sealed class PlayerController : MonoBehaviour
 {
     [SerializeField] private WorldController world;
@@ -15,13 +16,23 @@ public sealed class PlayerController : MonoBehaviour
     [SerializeField] private float returnDistance = 5f;
     [SerializeField] private float autosaveInterval = 2f;
 
+    [SerializeField] private UIWindowPause pauseWindow;
+    [SerializeField] private Transform safeField;
+    [SerializeField] private float safeRadius = 14f;
+
+    private int resumeFrame = -1;
+    public bool Paused { get; private set; }
+    public bool InputBlocked => Paused || Time.frameCount == resumeFrame;
+    public float SafeMargin => safeRadius - Vector3.Distance(Hull.position, swimmer.transform.position);
+    public bool Protected => SafeMargin >= 0f;
+    public BathyscapheController Vehicle => bathyscaphe;
     private float nextSaveTime;
     private float protectedUntil;
     private float warningUntil;
 
     public DiveFeedback Feedback => feedback;
     public bool Shopping { get; private set; }
-    public bool InDanger => IsSwimming && !Shopping && !CanReturn;
+    public bool InDanger => IsSwimming && !Shopping && !Paused && !Protected;
     public bool SharkNearby => InDanger && Time.time < warningUntil;
     public Transform Hull => bathyscaphe.transform;
     public Camera ActiveCamera => IsSwimming ? swimmer.View : cockpitCamera;
@@ -47,8 +58,7 @@ public sealed class PlayerController : MonoBehaviour
     {
         Shopping = value;
         swimmer.enabled = !value;
-        Cursor.lockState = IsSwimming && !value ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !IsSwimming || value;
+        DivePointer.SetMode(IsSwimming, value || Paused);
     }
 
     public bool UseGalley(bool cook)
@@ -97,9 +107,15 @@ public sealed class PlayerController : MonoBehaviour
         if (!IsInitialized || IsSwimming)
             return;
 
-        Vector3 exitPosition = bathyscaphe.transform.position + bathyscaphe.transform.right * 3.4f + Vector3.up * 0.5f;
-        float seabed = world.SampleSurfaceHeight(exitPosition);
-        exitPosition.y = Mathf.Max(exitPosition.y, seabed + 1.8f);
+        Vector3 exitPosition = Hull.position;
+        foreach (var side in new[] { Hull.right * 3.4f, -Hull.right * 3.4f, -Hull.forward * 6f, Hull.forward * 6f, Vector3.up * 3.5f })
+        {
+            exitPosition = Hull.position + side + Vector3.up * 0.5f;
+            exitPosition.y = Mathf.Max(exitPosition.y, world.SampleSurfaceHeight(exitPosition) + 1.8f);
+            var extent = Vector3.up * .5f;
+            if (!Physics.CheckCapsule(exitPosition - extent, exitPosition + extent, .4f, ~0, QueryTriggerInteraction.Ignore))
+                break;
+        }
         swimmer.gameObject.SetActive(true);
         float yaw = bathyscaphe.Yaw;
         float pitch = 12f;
@@ -150,8 +166,9 @@ public sealed class PlayerController : MonoBehaviour
         swimmer.gameObject.SetActive(swimming);
         survival.SetSwimming(swimming);
         world.SetObserver(swimming ? swimmer.transform : bathyscaphe.transform);
-        Cursor.lockState = swimming ? CursorLockMode.Locked : CursorLockMode.None;
-        Cursor.visible = !swimming;
+        safeField.localScale = Vector3.one * (safeRadius * 2f);
+        safeField.gameObject.SetActive(swimming);
+        DivePointer.SetMode(swimming, Paused);
         if (!swimming)
             cockpit.ResetView();
     }
@@ -182,9 +199,13 @@ public sealed class PlayerController : MonoBehaviour
         if (!IsInitialized)
             return;
 
-        if (IsSwimming && !Shopping && Cursor.lockState != CursorLockMode.Locked &&
-            Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-            Cursor.lockState = CursorLockMode.Locked;
+        if (InputBlocked)
+            return;
+        if (DivePointer.PauseRequested || Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+        {
+            Pause();
+            return;
+        }
 
         if (!Shopping && Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
         {
@@ -198,8 +219,48 @@ public sealed class PlayerController : MonoBehaviour
             SaveState();
     }
 
+    public void Pause()
+    {
+        if (Paused || !IsInitialized)
+            return;
+        Paused = true;
+        Time.timeScale = 0f;
+        AudioListener.pause = true;
+        cockpit.enabled = false;
+        DivePointer.SetMode(false, true);
+        pauseWindow.Open();
+    }
+
+    public void Resume()
+    {
+        if (!Paused)
+            return;
+        resumeFrame = Time.frameCount;
+        pauseWindow.Close();
+        Time.timeScale = 1f;
+        AudioListener.pause = false;
+        Paused = false;
+        cockpit.enabled = !IsSwimming;
+        DivePointer.SetMode(IsSwimming, Shopping);
+    }
+
+    public void ReturnToMenu()
+    {
+        if (!Paused || !GameManager.Instance)
+            return;
+        bathyscaphe.SaveState();
+        SaveState();
+        GameManager.Instance.ReturnToMenu();
+    }
+
     private void OnDisable()
     {
+        if (Paused)
+        {
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
+        }
+        DivePointer.SetMode(false, true);
         if (survival != null)
             survival.OxygenDepleted -= OnOxygenDepleted;
         if (world != null)

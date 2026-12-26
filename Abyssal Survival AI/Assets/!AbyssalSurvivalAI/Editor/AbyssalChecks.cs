@@ -122,7 +122,7 @@ public static class AbyssalChecks
                 UseConsole();
                 stage++;
             }
-            else if (stage == 5 && Time.time - started > .3f)
+            else if (stage == 5 && Time.time - started > .95f)
             {
                 SharkAttack();
                 stage++;
@@ -157,6 +157,28 @@ public static class AbyssalChecks
                   world.IsInitialized,
               "геймплей готов");
         Check(GameManager.Instance == null, "изолированный запуск без записи PlayerPrefs");
+        Check(cockpit.TurnAmount(.39f) == 0 && cockpit.TurnAmount(-.4f) == 0 &&
+              cockpit.TurnAmount(.45f) > 0 && cockpit.TurnAmount(.45f) < cockpit.TurnAmount(.7f) &&
+              Mathf.Abs(cockpit.TurnAmount(-1f) + 1f) < .001f, "порог обзора 40% и плавный поворот");
+        var pause = One<UIWindowPause>();
+        player.Pause();
+        Check(player.Paused && pause.IsOpen && Time.timeScale == 0 && AudioListener.pause && !cockpit.enabled,
+              "пауза в рубке");
+        player.Resume();
+        Check(!player.Paused && !pause.IsOpen && Time.timeScale == 1 && !AudioListener.pause && cockpit.enabled,
+              "возврат к приборам");
+        Check(Many<ReefSchool>().Count(s => s.enabled) >= 2, "группы обитателей рифа");
+        var rock = Many<BoxCollider>().First(c => c.name == "RockVolumes");
+        Check(!rock.isTrigger && rock.bounds.size.magnitude > 1, "физическое ядро рифа");
+        var shipBox = hull.GetComponent<BoxCollider>();
+        var cast = Physics.BoxCastAll(rock.bounds.center - Vector3.forward * 14, shipBox.size * .5f,
+                                      Vector3.forward, Quaternion.identity, 20f, ~0, QueryTriggerInteraction.Ignore);
+        Check(cast.Any(hit => hit.collider == rock && hit.distance < 10f), "преграда на пути корпуса");
+        var activeReef = Many<ReefSchool>().First(r => r.enabled);
+        Check(activeReef.GetComponent<Renderer>().bounds.extents.magnitude is > .5f and < 11f, "масштаб донного сада");
+        var point = hull.AvoidHull(hull.transform.position + hull.transform.forward * 5.2f, 1.5f, out var away);
+        Check(hull.DistanceToHull(point) >= 1.49f && Vector3.Dot(away, hull.transform.forward) > .99f,
+              "уклонение перед носом");
         Check(hull.Velocity.magnitude < .01f, "начальная скорость " + hull.Velocity);
         Check(!player.IsSwimming && Many<AudioListener>().Count(x => x.isActiveAndEnabled) == 1, "камера");
         foreach (float sign in new[] { -1f, 1f })
@@ -183,6 +205,18 @@ public static class AbyssalChecks
         Check(player.IsSwimming && player.CanReturn && world.Observer == player.Swimmer.transform &&
                   Many<AudioListener>().Count(x => x.isActiveAndEnabled) == 1,
               "выход");
+        var survival = player.Survival;
+        float o2 = survival.Oxygen;
+        survival.Boosting = true;
+        Call(survival, "Update");
+        Check(Mathf.Abs(o2 - survival.Oxygen - 2*Time.deltaTime) < .001f, "двойной расход воздуха");
+        survival.Boosting = false;
+        var field = hull.transform.Find("SafeField");
+        Check(player.Protected && field.gameObject.activeSelf && field.localScale.x == 28f &&
+              field.GetComponent<Collider>() == null, "защитное поле от центра");
+        player.Pause();
+        Check(!player.TryHit(18, true) && player.Paused && pause.IsOpen, "пауза пловца");
+        player.Resume();
         Check(Many<FishController>()
                   .Where(x => x.gameObject.activeInHierarchy)
                   .All(x => x.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh &&
@@ -202,6 +236,17 @@ public static class AbyssalChecks
               "Walk поворот хвоста " + Quaternion.Angle(angle0, tail.localRotation));
         Check(content.Resources().Count(r => r.ResourceId.StartsWith("Chest:starter:")) == 2,
               "две цели с независимыми ID");
+        var nursery = Many<ReefSchool>().Where(r => r.enabled && r.name.StartsWith("Nursery"))
+                         .OrderBy(r => Vector3.Distance(r.transform.position, hull.transform.position)).First();
+        var swim = player.Swimmer;
+        var start = swim.transform.position;
+        swim.RestoreState(nursery.transform.TransformPoint(Vector3.up * 1.65f), swim.Yaw, swim.Pitch);
+        Call(nursery, "LateUpdate");
+        Check(nursery.Shelter > 0, "коньки уходят в коралл");
+        swim.RestoreState(start, swim.Yaw, swim.Pitch);
+        float hidden = nursery.Shelter;
+        Call(nursery, "LateUpdate");
+        Check(nursery.Shelter < hidden, "коньки выходят обратно");
         var target = content.StarterChest;
         chest = target.GetComponent<ChestController>();
         lid = chest.transform.Find("Lid");
@@ -239,6 +284,8 @@ public static class AbyssalChecks
         Check(Quaternion.Angle(lid.localRotation, Quaternion.Euler(105, 0, 0)) < .01f && !chest.enabled &&
                   !content.StarterChest.GetComponent<Collider>().enabled,
               "крышка " + lid.localEulerAngles);
+        Check(chest.transform.Find("Base").TryGetComponent<BoxCollider>(out var solid) && solid.enabled && !solid.isTrigger,
+              "основание открытого сундука твёрдое");
         Check(Vector3.Distance(shark.transform.position, fishStart) > .01f, "движение рыб");
         player.Survival.TryAddResource(ResourceType.Chest, 250, "credits");
         player.Survival.TryAddResource(ResourceType.Plant, 6, "algae");
@@ -298,6 +345,11 @@ public static class AbyssalChecks
         Check(shark.ApplyScare(shark.transform.position, 2, .2f) && shark.IsScared, "отпугивание");
         player.ExitBathyscaphe();
         Check(!player.TryHit(18, true), "защита возле люка");
+        player.Swimmer.RestoreState(hull.transform.position + Vector3.up * 13.95f, 0, 0);
+        Check(player.Protected && !player.CanReturn && !player.InDanger && !player.TryHit(18,true),
+              "защита продолжается за пределами посадки");
+        player.Swimmer.RestoreState(hull.transform.position + Vector3.up * 14.05f, 0, 0);
+        Check(!player.Protected && player.InDanger && player.SafeMargin < 0, "пересечение поля");
         player.Swimmer.RestoreState(hull.transform.position + Vector3.right * 16 + Vector3.up * 20, 0, 0);
         started = Time.time;
     }
@@ -305,6 +357,15 @@ public static class AbyssalChecks
     static void SharkAttack()
     {
         float oxygen = player.Survival.Oxygen;
+        var hunter = content.Hunter;
+        Check(hunter && hunter.Hunting, "выбор патруля после выхода за рубеж");
+        if (!hunter)
+            throw new Exception("Error: Ошибка поиска патруля");
+        float gap = Vector3.Distance(hunter.transform.position, player.Swimmer.transform.position);
+        Call(hunter, "ApplyMotion", .1f);
+        Check(Vector3.Distance(hunter.transform.position, player.Swimmer.transform.position) < gap,
+              "погоня сокращает расстояние " + gap);
+        shark = hunter;
         shark.transform.position = player.Swimmer.transform.position + Vector3.forward * 2;
         Physics.SyncTransforms();
         Call(shark, "ApplyMotion", 0f);
@@ -326,6 +387,10 @@ public static class AbyssalChecks
         var slot = Many<ModuleSlot>()[0];
         slot.SetPurchased(false);
         modules.OpenPurchase(slot);
+        player.Pause();
+        Check(player.Shopping && player.Paused && !modules.PurchaseCurrent(), "пауза закрывает ввод в покупку");
+        player.Resume();
+        Check(player.Shopping && One<UIWindowModule>().IsOpen, "возврат в покупку");
         player.Survival.ConsumeOxygen(200);
         Check(!player.Shopping && !player.IsSwimming && player.enabled && world.Observer == hull.transform,
               "аварийный возврат из покупки");

@@ -15,6 +15,8 @@ public sealed class FishController : MonoBehaviour
     private float angle;
     private float scaredUntil;
     private float retreatUntil;
+    public bool Hunting { get; private set; }
+    public bool CanHunt => IsPredator && isActiveAndEnabled && !IsScared && Time.time >= retreatUntil;
 
     public bool IsPredator => species != null && species.IsPredator;
     public bool IsScared => Time.time < scaredUntil;
@@ -51,7 +53,7 @@ public sealed class FishController : MonoBehaviour
 
     private void Update()
     {
-        if (species != null)
+        if (species != null && !player.Paused)
             ApplyMotion(Time.deltaTime);
     }
 
@@ -63,14 +65,13 @@ public sealed class FishController : MonoBehaviour
         Vector3 delta = target - position;
         float distance = delta.magnitude;
         bool nearby = species.ContactOxygenLoss > 0f && !IsScared && !retreat &&
-                      distance < (IsPredator ? 18f : 1.15f) && player.InDanger;
-        if (nearby && Physics.Raycast(position, delta.normalized, out var hit, distance, ~0, QueryTriggerInteraction.Ignore))
-            nearby = hit.transform == player.Swimmer.transform;
-
+                      player.InDanger && (IsPredator ? player.Content.Hunter == this && distance < 65f : distance < 1.15f);
+        bool clear = nearby && (!Physics.Raycast(position, delta.normalized, out var hit, distance, ~0,
+                                                 QueryTriggerInteraction.Ignore) || hit.transform == player.Swimmer.transform);
         bool hunting = nearby && IsPredator;
-        if (hunting)
+        if (hunting && distance < 42f)
             player.WarnShark();
-        if (nearby && distance < (IsPredator ? 2.45f : 1.15f) && player.TryHit(species.ContactOxygenLoss, IsPredator))
+        if (clear && distance < (IsPredator ? 2.45f : 1.15f) && player.TryHit(species.ContactOxygenLoss, IsPredator))
         {
             retreatUntil = Time.time + 4f;
             retreat = true;
@@ -78,6 +79,7 @@ public sealed class FishController : MonoBehaviour
             scareCenter = target;
         }
 
+        Hunting = hunting;
         bool idle = !hunting && !retreat && !IsScared && Mathf.Sin(angle * 0.55f + phase) > 0.85f;
         angle += dt * speed / Mathf.Max(radius, 0.1f) * (idle ? 0.15f : 1f);
         float vertical = angle * 0.73f + phase;
@@ -86,6 +88,8 @@ public sealed class FishController : MonoBehaviour
         if (hunting || retreat || IsScared)
         {
             direction = hunting ? delta : position - scareCenter;
+            if (hunting && !clear)
+                direction.y = Mathf.Max(direction.y, direction.magnitude * .63f);
             if (!hunting)
                 direction.y = 0f;
             if (direction.sqrMagnitude < 0.001f)
@@ -101,6 +105,16 @@ public sealed class FishController : MonoBehaviour
 
         float floor = world.SampleSurfaceHeight(position) + (IsPredator ? 2f : 1f);
         position.y = Mathf.Clamp(position.y, floor, -2f);
+        if (player.Vehicle.IsInitialized)
+        {
+            position = player.Vehicle.AvoidHull(position, IsPredator ? 2.8f : 1.5f, out var away);
+            if (away != Vector3.zero)
+            {
+                direction = away + Vector3.up * .32f;
+                position += direction * (speed * dt);
+                anchor = position - orbit;
+            }
+        }
         transform.position = position;
         Quaternion desired = Quaternion.LookRotation(direction.normalized, Vector3.up);
         transform.rotation = dt <= 0f ? desired : Quaternion.RotateTowards(transform.rotation, desired, 190f * dt);

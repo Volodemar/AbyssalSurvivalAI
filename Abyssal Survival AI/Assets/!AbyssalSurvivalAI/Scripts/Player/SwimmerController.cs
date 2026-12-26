@@ -51,12 +51,15 @@ public sealed class SwimmerController : MonoBehaviour
 
     private void Update()
     {
-        if (!IsInitialized || Keyboard.current == null || Mouse.current == null)
+        if (!IsInitialized || Time.timeScale == 0 || Keyboard.current == null || Mouse.current == null)
             return;
 
-        Vector2 mouseDelta = Mouse.current.delta.ReadValue();
-        float yaw = transform.eulerAngles.y + mouseDelta.x * lookSensitivity;
-        pitch = Mathf.Clamp(pitch - mouseDelta.y * lookSensitivity, -85f, 85f);
+        Vector2 turn = DivePointer.Turn(lookSensitivity);
+        var keys = Keyboard.current;
+        turn.x += ((keys.rightArrowKey.isPressed ? 1 : 0) - (keys.leftArrowKey.isPressed ? 1 : 0)) * 105f * Time.deltaTime;
+        turn.y += ((keys.upArrowKey.isPressed ? 1 : 0) - (keys.downArrowKey.isPressed ? 1 : 0)) * 85f * Time.deltaTime;
+        float yaw = transform.eulerAngles.y + turn.x;
+        pitch = Mathf.Clamp(pitch - turn.y, -85f, 85f);
         transform.rotation = Quaternion.Euler(0f, yaw, 0f);
         playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0f, 0f);
 

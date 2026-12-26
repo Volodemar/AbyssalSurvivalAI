@@ -27,6 +27,7 @@ Material:
     m_Floats:
     - _Glow: 0
     - _Motion: 0
+    - _Rock: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

@@ -21,6 +21,10 @@ MonoBehaviour:
   - {fileID: 2726794801335162560, guid: 0cf1de9c611b0f38a8662f0a9477adaa, type: 3}
   - {fileID: 2793945451755440680, guid: 081b2a018ccb4a5fdaf1818a9f11f2a0, type: 3}
   - {fileID: 266670639095389984, guid: 1914d84009b755645834d86be5bc3872, type: 3}
+  gardens:
+  - {fileID: 3401251574940796213, guid: 9d1ae513597f38d27848825ca52773e1, type: 3}
+  - {fileID: 4560577144059790836, guid: 81689125d5657f42a850bbd4de65e70b, type: 3}
+  - {fileID: 3737684000839180275, guid: 818b70b90e1dd696c894c9303d7419c5, type: 3}
   chestPrefab: {fileID: 919132149155446097, guid: c4c7ee6c6ee2703609e4f1af552fc429, type: 3}
   fishDefinitions:
   - {fileID: 11400000, guid: d5c0798941644a9298220470c6fbf9cc, type: 2}

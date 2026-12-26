@@ -47,7 +47,14 @@ public sealed class CockpitControl : MonoBehaviour
         targetRenderer.GetPropertyBlock(block);
         if (keycap)
             block.SetColor("_BaseColor", hover ? new Color(1f, 0.71f, 0.31f) :
-                ready ? new Color(0.35f, 1f, 0.88f) : new Color(0.41f, 0.55f, 0.58f));
+                ready ? controlType switch
+                {
+                    CockpitControlType.Cook => new Color(1f, .52f, .11f),
+                    CockpitControlType.Eat => new Color(.21f, 1f, .63f),
+                    CockpitControlType.Scan => new Color(.35f, .77f, 1f),
+                    CockpitControlType.Sonar => new Color(.99f, .59f, .1f),
+                    _ => new Color(.76f, .93f, .98f)
+                } : new Color(.53f, .58f, .58f));
         else
             block.SetColor("_EmissionColor", hover ? new Color(0.16f, 0.29f, 0.28f) : Color.black);
         targetRenderer.SetPropertyBlock(block);

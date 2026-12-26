@@ -85,7 +85,7 @@ public sealed class ModuleController : MonoBehaviour
 
     public bool PurchaseCurrent()
     {
-        if (current == null || current.IsPurchased || !player.Survival.TrySpendCoins(current.Definition.Cost))
+        if (player.InputBlocked || current == null || current.IsPurchased || !player.Survival.TrySpendCoins(current.Definition.Cost))
             return false;
 
         if (GameManager.Instance != null)
@@ -100,6 +100,8 @@ public sealed class ModuleController : MonoBehaviour
 
     public void ClosePurchase()
     {
+        if (player.Paused)
+            return;
         current = null;
         uiManager.Open(gameWindow);
         player.SetShopping(false);

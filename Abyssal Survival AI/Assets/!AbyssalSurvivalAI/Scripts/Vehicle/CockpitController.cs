@@ -11,8 +11,11 @@ public sealed class CockpitController : MonoBehaviour
     [SerializeField] private PlayerController player;
     [SerializeField] private TMP_Text statusText;
     [SerializeField] private Transform speedNeedle;
-    [SerializeField] private float edgeSize = 0.04f;
-    [SerializeField] private float cameraTurnSpeed = 28f;
+    [SerializeField] private Transform depthNeedle;
+    [SerializeField] private TMP_Text compass;
+    private int heading = -1;
+    [SerializeField] private float lookThreshold = 0.40f;
+    [SerializeField] private float cameraTurnSpeed = 64f;
     [SerializeField] private float centerPitch = 9f;
 
     private CockpitControl[] controls;
@@ -30,13 +33,21 @@ public sealed class CockpitController : MonoBehaviour
 
     private void Update()
     {
-        if (!player.IsInitialized || !modules.IsInitialized || Mouse.current == null)
+        if (!player.IsInitialized || player.InputBlocked || !modules.IsInitialized || Mouse.current == null)
             return;
         float speed = Mathf.Clamp01(bathyscaphe.Velocity.magnitude / 6f);
         speedNeedle.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(132f, -132f, speed));
+        int course = Mathf.RoundToInt(bathyscaphe.Yaw) % 360;
+        if (heading != course)
+        {
+            heading = course;
+            compass.text = $"{heading:000}°";
+        }
+        float depth = Mathf.Clamp01(-bathyscaphe.transform.position.y / 120f);
+        depthNeedle.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(132f, -132f, depth));
         var mouse = Mouse.current;
         Vector2 cursor = mouse.position.ReadValue();
-        hasMousePosition |= mouse.delta.ReadValue().sqrMagnitude > 0f || cursor.x > 0f && cursor.y > 0f;
+        hasMousePosition |= mouse.delta.ReadValue().sqrMagnitude > 0f || mouse.leftButton.wasPressedThisFrame;
 
         foreach (var control in controls)
         {
@@ -68,7 +79,7 @@ public sealed class CockpitController : MonoBehaviour
         Hint = target != null ? Describe(target.ControlType) : "";
         if (mouse.rightButton.wasPressedThisFrame)
             ResetView();
-        else if (!captured && hasMousePosition && Application.isFocused)
+        else if (!target && !captured && hasMousePosition && Application.isFocused)
             UpdateCamera(cursor);
     }
 
@@ -166,14 +177,20 @@ public sealed class CockpitController : MonoBehaviour
             statusText.text = $"Л  {bathyscaphe.LeftMotorLevel}   /   {bathyscaphe.RightMotorLevel}  П";
     }
 
+    public float TurnAmount(float axis)
+    {
+        float t = Mathf.InverseLerp(lookThreshold, 1f, Mathf.Abs(axis));
+        return Mathf.Sign(axis) * t * (1.45f - .45f * t);
+    }
+
     private void UpdateCamera(Vector2 cursor)
     {
-        var normalized = new Vector2(cursor.x / Screen.width, cursor.y / Screen.height);
-        if (normalized.x < 0f || normalized.y < 0f || normalized.x > 1f || normalized.y > 1f)
+        var normalized = new Vector2(2f * cursor.x / Screen.width - 1f, 2f * cursor.y / Screen.height - 1f);
+        if (Mathf.Abs(normalized.x) > 1f || Mathf.Abs(normalized.y) > 1f)
             return;
         float step = cameraTurnSpeed * Time.deltaTime;
-        cameraYaw += normalized.x <= edgeSize ? -step : normalized.x >= 1f - edgeSize ? step : 0f;
-        cameraPitch += normalized.y <= edgeSize ? step : normalized.y >= 1f - edgeSize ? -step : 0f;
+        cameraYaw += TurnAmount(normalized.x) * step;
+        cameraPitch -= TurnAmount(normalized.y) * step;
         cameraYaw = Mathf.Clamp(cameraYaw, -70f, 70f);
         cameraPitch = Mathf.Clamp(cameraPitch, -40f, 40f);
         playerCamera.transform.localRotation = Quaternion.Euler(cameraPitch, cameraYaw, 0f);
@@ -181,6 +198,7 @@ public sealed class CockpitController : MonoBehaviour
 
     public void ResetView()
     {
+        hasMousePosition = false;
         cameraYaw = 0f;
         cameraPitch = centerPitch;
         playerCamera.transform.localRotation = Quaternion.Euler(centerPitch, 0f, 0f);
@@ -202,6 +220,7 @@ public sealed class CockpitController : MonoBehaviour
 
     private void OnDisable()
     {
+        hasMousePosition = false;
         Release();
         Hint = "";
     }

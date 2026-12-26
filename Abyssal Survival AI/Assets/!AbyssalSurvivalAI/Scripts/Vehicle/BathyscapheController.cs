@@ -76,6 +76,24 @@ public sealed class BathyscapheController : MonoBehaviour
         nextSaveTime = Time.time + autosaveInterval;
     }
 
+    public Vector3 AvoidHull(Vector3 point, float clearance, out Vector3 away)
+    {
+        away = Vector3.zero;
+        if ((point - transform.position).sqrMagnitude > 144f)
+            return point;
+        Vector3 p = transform.InverseTransformPoint(point);
+        Vector3 limits = ((BoxCollider)hull).size * .5f + Vector3.one * clearance;
+        Vector3 room = limits - new Vector3(Mathf.Abs(p.x), Mathf.Abs(p.y), Mathf.Abs(p.z));
+        if (room.x <= 0f || room.y <= 0f || room.z <= 0f)
+            return point;
+        int axis = room.y <= room.x && room.y <= room.z ? 1 : room.x <= room.z ? 0 : 2;
+        float sign = Mathf.Sign(p[axis]);
+        p[axis] = sign * limits[axis];
+        away[axis] = sign;
+        away = transform.TransformDirection(away);
+        return transform.TransformPoint(p);
+    }
+
     public float DistanceToHull(Vector3 point)
     {
         return Vector3.Distance(point, hull.ClosestPoint(point));

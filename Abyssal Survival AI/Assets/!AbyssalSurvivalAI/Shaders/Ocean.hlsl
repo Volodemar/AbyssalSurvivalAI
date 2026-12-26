@@ -1,25 +1,29 @@
 #ifndef ABYSS_OCEAN
 #define ABYSS_OCEAN
-float SunShafts(float3 d)
+float Bands(float a)
 {
-    float l = dot(d.xz, float2(.89, .456));
-    float a = (l + .29 * d.y) / (1.22 - .65 * d.y);
     float t = _Time.y;
-    float wave = sin(17.0*a + .14*t + .35*sin(41.0*a))*.5 + .5;
-    float comb = sin(123.0*a + sin(a*23.0+.19*t)*2.1 + .3*t)*.5 + .5;
-    float thin = sin(290.0*a - .4*t + 1.8*cos(53.0*a))*.5 + .5;
-    return wave*wave*(.34+.31*comb*comb+.12*thin)*smoothstep(-.32,.72,d.y);
+    float wide = .5 + .5*sin(a*16.8 + .33*sin(43*a+.21*t)+.18*t);
+    float fan = .5 + .5*sin(a*62.7 + 1.7*sin(a*20-.25*t)+.36*t);
+    float ray = .5 + .5*sin(a*162 + 1.2*sin(a*56+.3*t)-.21*t);
+    float glint = .5 + .5*sin(a*352 + 2.4*sin(a*89-.23*t));
+    return (.045 + wide*wide)*(.19 + .52*fan*fan + .32*ray*ray + .16*glint*glint);
 }
 
 half3 Water(float3 d)
 {
     float up = saturate(d.y);
-    float beam = SunShafts(d);
-    half3 col = lerp(half3(.001,.043,.115),half3(.005,.195,.303),smoothstep(-.35,.49,d.y));
-    col = lerp(col,half3(.20,.80,.85),pow(up,2.4));
-    float3 sun = normalize(float3(.29,.92,.3));
-    col += half3(.43,.64,.59)*pow(saturate(dot(d,sun)),24);
-    col += half3(.12,.33,.31)*beam;
+    float horizon = smoothstep(-.48,.63,d.y);
+    float3 sun = normalize(float3(.51,.68,.56));
+    float glow = saturate(dot(d,sun));
+    float3 transverse = cross(sun,d);
+    float a = atan2(transverse.z,transverse.x + .00001);
+    float shaft = Bands(a + .013*sin(_Time.y*.17));
+    float rays = 1-smoothstep(.86,.997,glow);
+    float beam = lerp(.20,shaft,rays)*smoothstep(-.49,.63,d.y)*(.24+.84*glow*glow);
+    half3 col = lerp(half3(.001,.021,.063),half3(.002,.193,.275),horizon);
+    col += half3(.018,.19,.175)*(up*up + .56*glow*glow*glow);
+    col += half3(.18,.48,.37)*beam;
     return col;
 }
 
@@ -31,6 +35,9 @@ half3 Submerge(half3 color, float3 p)
     float f = saturate((dist-5.0)/113.0);
     float haze = saturate(1.0 - (1.0-f)*(1.0-f)*(1.0-f));
     color *= lerp(half3(1,1,1),half3(.13,.78,.95),saturate((dist-4)*.019));
+    float2 w=p.xz*.251327412 + p.y*float2(.19,.11);
+    float pool=.5+.5*sin(w.x+sin(2*w.y)+sin(.37*_Time.y+w.x*3)*.26);
+    color *= lerp(.75,1.17,pool);
     return lerp(color,Water(dir),haze);
 }
 
