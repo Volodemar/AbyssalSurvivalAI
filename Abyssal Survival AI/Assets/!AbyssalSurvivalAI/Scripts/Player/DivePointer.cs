@@ -12,19 +12,15 @@ public static class DivePointer
 
     public static bool Locked => AbyssInput(0) > 0;
     public static bool PauseRequested => AbyssInput(1) > 0;
-    public static Vector2 Turn(float sensitivity)
-    {
-        float x = AbyssInput(2);
-        float y = AbyssInput(3);
-        if (Locked)
-            return new Vector2(x, y) * sensitivity;
-        return new Vector2(Steer(x) * 145f, Steer(y) * 96f) * Time.deltaTime;
-    }
+    public static Vector2 Turn(float sensitivity) => new Vector2(AbyssInput(2), AbyssInput(3)) * sensitivity;
 
-    private static float Steer(float value)
+    public static bool OutsideCockpit(ref Vector2 cursor)
     {
-        float t = Mathf.InverseLerp(.25f, .9f, Mathf.Abs(value));
-        return Mathf.Sign(value) * t * t;
+        if (AbyssInput(4) == 0)
+            return false;
+        cursor = new Vector2((1f + AbyssInput(2)) * .5f * Screen.width,
+                             (1f + AbyssInput(3)) * .5f * Screen.height);
+        return true;
     }
 
     public static void SetMode(bool swimming, bool modal)
@@ -34,6 +30,8 @@ public static class DivePointer
 #else
     public static bool Locked => Cursor.lockState == CursorLockMode.Locked;
     public static bool PauseRequested => false;
+    public static bool OutsideCockpit(ref Vector2 cursor) =>
+        cursor.x < 0 || cursor.y < 0 || cursor.x > Screen.width || cursor.y > Screen.height;
     public static Vector2 Turn(float sensitivity) => Mouse.current.delta.ReadValue() * sensitivity;
 
     public static void SetMode(bool swimming, bool modal)

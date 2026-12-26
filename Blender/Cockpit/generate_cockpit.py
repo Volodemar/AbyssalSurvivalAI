@@ -149,28 +149,89 @@ def ring(name,y,radius_x,radius_z,radius,mat):
     arc(name,y,radius_x,radius_z,radius,mat)
 
 
+cabin_rx, cabin_rz = 2.185, 1.605
+
+
+def cabin_skin():
+    vertices = []
+    faces = []
+    for y in (-2.6, -.64, 2.10):
+        for i in range(64):
+            a = math.tau*i/64
+            vertices.append((cabin_rx*math.cos(a), y, cabin_rz*math.sin(a)))
+    for base in (0, 64):
+        for i in range(64):
+            if base and 8 <= i < 24:
+                continue
+            j = (i + 1) % 64
+            faces.append((base+i, base+j, base+j+64, base+i+64))
+    mesh = bpy.data.meshes.new("InnerCabin")
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("InnerCabin", mesh)
+    bpy.context.collection.objects.link(obj)
+    assign(obj, inside_mat)
+    for face in mesh.polygons:
+        face.use_smooth = True
+
+    sections = []
+    for y in (2.024, 2.102):
+        section = [(cabin_rx*math.cos(a), y, cabin_rz*math.sin(a)) for a in
+                   (math.pi+i*math.pi/32 for i in range(33))]
+        sections.extend(section)
+    faces = [tuple(range(33)), tuple(range(65,32,-1))]
+    for i in range(33):
+        j = (i+1)%33
+        faces.append((i, i+33, j+33, j))
+    mesh = bpy.data.meshes.new("LowerBulkhead")
+    mesh.from_pydata(sections, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("LowerBulkhead", mesh)
+    bpy.context.collection.objects.link(obj)
+    assign(obj, console_mat)
+
+
 def front_window_frame():
+    arc("FrontWindowFrame",2.10,2.117,1.546,.089,black_mat,True)
     points = []
-    for index in range(33):
-        angle = math.pi * index / 32
-        points.append((2.08 * math.cos(angle), 2.1, -0.34 + 2.04 * math.sin(angle)))
-    arc("FrontWindowFrame",2.1,2.08,2.04,.119,black_mat,True,-.34)
-    for index in range(len(points) - 1):
-        a,b = points[index:index+2]
-        cylinder("RimInlay",(a[0],a[1]-.116,a[2]),(b[0],b[1]-.116,b[2]),.047,metal_mat,8)
-        cylinder("RimBolt",(a[0],a[1]-.133,a[2]),(a[0],a[1]-.176,a[2]),.035,black_mat,6)
-        cylinder("RimBolt",(a[0],a[1]-.161,a[2]),(a[0],a[1]-.184,a[2]),.022,metal_mat,6)
+    for i in range(41):
+        a = math.pi*i/40
+        points.append((2.117*math.cos(a), 2.01, 1.546*math.sin(a)))
+    for a,b in zip(points,points[1:]):
+        cylinder("RimInlay",a,b,.036,metal_mat,10)
+        cylinder("RimBolt",(a[0],1.988,a[2]),(a[0],1.954,a[2]),.032,black_mat,6)
+        cylinder("RimBolt",(a[0],1.96,a[2]),(a[0],1.947,a[2]),.021,metal_mat,6)
     for side in (-1,1):
-        for i in [3,8]:
-            x,y,z=points[i]
-            cube("CabinRafter",(side*x,1.12,z),(.145,1.98,.14),console_mat,.009)
-            cube("CabinSeam",(side*(x-.077),1.12,z),(.012,1.93,.028),metal_mat,.003)
-            for k in range(4):
-                cube("CabinClip",(side*x,.48+.43*k,z),(.169,.047,.165),black_mat,.005)
-        cube("Wing",(side*1.52,1.52,-.092),(1.2,.37,.45),console_mat,.008)
-        cube("PanelPost",(side*1.187,1.965,.267),(.186,.148,.36),console_mat,.023)
-        cube("InstrumentPost",(side*1.743,1.59,.182),(.123,.127,.29),console_mat,.023)
-        cylinder("Guard",(side*2.08,2.1,-.34),(side*1.36,1.48,-.296),.093,console_mat)
+        x,z=side*1.516,1.111
+        cube("CanopySeal",(x,.723,z),(.14,2.75,.143),console_mat,.011)
+        cube("CanopyTrim",(x-side*.069,.72,z),(.014,2.63,.036),metal_mat,.003)
+        for k in range(5):
+            cube("CanopyClip",(x,-.55+.628*k,z),(.167,.052,.167),black_mat,.005)
+        cube("Wing",(side*1.503,1.51,-.092),(1.205,.427,.45),console_mat,.012)
+        cube("PanelPost",(side*1.18,1.93,.36),(.19,.178,.783),console_mat,.018)
+        cube("InstrumentPost",(side*1.73,1.645,.34),(.168,.309,.704),console_mat,.014)
+        cube("Duct",(side*1.52,1.894,.346),(.112,.234,.633),console_mat,.013)
+        cube("Casing",(side*1.451,1.864,.692),(.896,.207,.097),console_mat,.012)
+        cube("Sill",(side*1.677,1.71,-.322),(.81,.83,.236),console_mat,.018)
+        cube("Footwell",(side*1.57,1.50,-.583),(.558,1.09,.53),inside_mat,.038)
+        for y in (-.127,.534):
+            for z in (-.35,.35):
+                outer=cabin_rx*math.sqrt(1-(z/cabin_rz)**2)
+                cylinder("SideStud",(side*1.92,y,z),(side*outer,y,z),.065,metal_mat)
+                cylinder("SideBracket",(side*1.971,y,z),(side*2.087,y,z),.095,console_mat,8)
+        for z in (-.504,.504):
+            cube("SideChannel",(side*2.006,.198,z),(.093,1.923,.077),console_mat,.009)
+        for z in (-.69,-.775):
+            x=side*1.813
+            cylinder("Pipe",(x,-.76,z),(x,1.335,z),.038,metal_mat)
+            for y in (-.46,.17,.80,1.164):
+                cylinder("Ferrule",(x,y,z),(x,y+.067,z),.051,brass,12)
+        for y in (-.748,.85):
+            cube("PipeMount",(side*1.82,y,-.728),(.179,.14,.217),console_mat,.023)
+            for z in (-.69,-.775):
+                cylinder("PipeGland",(side*1.813,y+.073,z),(side*1.813,y+.136,z),.053,metal_mat,8)
+        for y in (-.493,.89):
+            cube("PanelEnd",(side*1.98,y,0),(.14,.062,1.067),console_mat,.008)
 
 
 safety = material("EnamelOrange", (.97,.207,.022),.23,.33)
@@ -217,15 +278,10 @@ cube("OutsideMount",(0,-1.86,1.662),(1.48,.77,.32),console_mat,.066)
 cylinder("OutsideHatch",(0,-1.86,1.74),(0,-1.86,1.926),.53,metal_mat,32)
 cylinder("OutsideHatch",(0,-1.86,1.926),(0,-1.86,1.997),.467,safety,32)
 
-hull(
-    "InnerCabin",
-    [(-2.6, 2.1, 1.55), (0.5, 2.1, 1.55)],
-    inside_mat,
-    inward=True,
-)
-cube("CabinFloor", (0.0, 0.0, -1.3), (4.1, 5.2, 0.16), inside_mat)
-for index, y in enumerate((-2.25, -0.75)):
-    ring(f"CabinRib_{index}", y, 2.06, 1.51, 0.055, metal_mat)
+cabin_skin()
+cube("CabinFloor", (0.0, -.243, -1.280), (2.747, 4.65, 0.12), inside_mat)
+for index, y in enumerate((-2.25, -.676)):
+    ring(f"CabinRib_{index}", y, 2.128, 1.556, .056, metal_mat)
 front_window_frame()
 
 cube("Console", (0.0, 1.25, -0.68), (3.1, 0.85, 0.5), console_mat, 0.009)

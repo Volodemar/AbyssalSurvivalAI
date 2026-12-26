@@ -70,14 +70,43 @@ for s in [-1,1]:
             lamp(u,v,-1.169,lights[(i+j)%5] if (i+j)%3 else dark,.043,.012)
     for i in range(6):
         slab(2.03*s,.105-i*.041,.12,.02,-1.23,.024,black)
-    for j in range(2):
-        u=s*(1.96-j*.081)
-        for k in range(6):
-            g.tube((u,-1.55,k*.121-.024),(u,-1.55,(k+1)*.121-.024),.028,black,n=12)
-            g.tube((u,-1.55,k*.121-.024),(u,-1.55,k*.121+.008),.033,edge,n=12)
-    panel(s*1.496,.789,1.113,.147,-1.705)
+    panel(s*1.382,.778,.897,.127,-1.705)
     for j in range(12):
-        lamp(s*(1.087+.074*j),.789,-1.699,lights[j%4] if j%5==0 else black,.039,.037)
+        lamp(s*(1.024+.065*j),.778,-1.699,lights[j%4] if j%5==0 else black,.037,.036)
+    for i in range(2):
+        x=s*(1.111+i*.517)
+        slab(x,.709,.068,.107,-1.764,.091,black,.012)
+    for i in range(3):
+        x=s*(1.96-.098*i)
+        g.tube((x,-1.55,-.155),(x,-1.55,.208),.029,black,n=12)
+        for z in (-.039,.176):
+            g.tube((x,-1.55,z),(x,-1.55,z+.033),.035,edge,n=12)
+    for j in range(2):
+        y=.579
+        z=.84+.102*j
+        x=s*(1.778-.12*j)
+        g.tube((x,y,z),(x,-1.96,z),.033,steel if j else "A7622B",n=12)
+        for k in range(5):
+            cy=y-.528*k
+            g.tube((x,cy,z),(x,cy-.076,z),.044,black,n=12)
+            g.tube((x,cy-.019,z),(x,cy-.045,z),.047,edge,n=12)
+        for end in (.58,-1.95):
+            g.tube((x,end-.040,z),(x,end+.04,z),.05,dark,n=8)
+            g.tube((x,end,z),(x,end,z-.134),.036,steel,n=12)
+    g.box((s*1.732,.565,.782),(.208,.091,.143),steel,.009,Matrix.Rotation(s*.677,3,'Y'))
+    g.box((s*1.72,-1.931,.766),(.226,.102,.107),dark,.01)
+    for y in (.525,-.91):
+        g.box((s*1.922,y,-.021),(.118,.074,1.077),steel,.013)
+        for z in (-.46,-.25,.211,.432):
+            g.tube((1.872*s,y,z),(1.848*s,y,z),.028,edge,n=6,smooth=False)
+    for layer,(x,r,c) in enumerate([(1.886,.154,dark),(1.833,.11,black),(1.796,.066,"90EFFF")]):
+        g.box((s*x,-.23,.633),(.068,1.41-.089*layer,r),c,.012,Matrix.Rotation(s*.474,3,'Y'))
+    for i in range(6):
+        g.box((s*1.794,.401-i*.251,.634),(.092,.025,.126),steel,.006,Matrix.Rotation(s*.474,3,'Y'))
+    for y in (-.591,-1.435):
+        g.tube((s*1.491,y,1.046),(s*1.831,y,.759),.047,steel,n=8)
+        g.box((s*1.492,y,1.035),(.156,.109,.114),dark,.017)
+        g.box((s*1.811,y,.766),(.12,.122,.114),black,.017)
     for j in range(10):
         g.box((s*(.203+.043*j),-.878,-.308),(.021,.116,.01),safety if j%4 else black,.002,Matrix.Rotation(.33,3,'Z'))
     for i in range(2):
@@ -101,14 +130,15 @@ for j in range(2):
     for i in range(5):
         slab(0,.239-.251*j-.034*i,.36,.017,-1.62,.023,black)
 for s in [-1,1]:
-    u=(.836 if s>0 else 1.02)*s
-    g.box((u,-1.054,-.302),(.58,.41,.069),black,.013)
-    g.box((u,-1.054,-.26),(.562,.396,.023),steel,.009)
+    u=(.836 if s>0 else .978)*s
+    station=-1.054 if s>0 else -1.171
+    g.box((u,station,-.302),(.58,.41,.069),black,.013)
+    g.box((u,station,-.26),(.562,.396,.023),steel,.009)
     for side in (-1,1):
         for end in (-1,1):
-            g.tube((u+.246*side,-1.054+.151*end,-.253),(u+.246*side,-1.054+.151*end,-.237),.014,black,n=6)
+            g.tube((u+.246*side,station+.151*end,-.253),(u+.246*side,station+.151*end,-.237),.014,black,n=6)
     if s>0:
-        g.box((u,-1.054,-.246),(.409,.321,.016),dark,.009)
+        g.box((u,station,-.246),(.409,.321,.016),dark,.009)
         for k in range(8):
             x=u+.045*(k-3.5)
             g.box((x,-1.054,-.232),(.024,.227,.026),black,.004)
@@ -116,8 +146,10 @@ for s in [-1,1]:
         for k in range(3):
             g.tube((u-.17,-.94-k*.12,-.196),(u+.17,-.94-k*.12,-.196),.008,steel,n=8)
     else:
+        g.tube((u,station,-.259),(u,station,-.218),.174,dark,n=32)
+        g.tube((u,station,-.226),(u,station,-.21),.154,edge,n=32)
         for i in range(7):
-            g.box((u+.061*(i-3),-1.026,-.241),(.031,.271,.016),safety if i%2 else dark,.003,Matrix.Rotation(-.4,3,'Z'))
+            g.box((u+.061*(i-3),station,-.241),(.031,.271,.016),safety if i%2 else dark,.003,Matrix.Rotation(-.4,3,'Z'))
 g.object("Bridge")
 
 g=Geometry()
@@ -140,11 +172,21 @@ for i in range(2):
 g.object("Buses")
 
 g=Geometry()
-panel(0,0,.84,1.13,.027,dark)
+slab(0,0,.916,1.176,-.068,.142,black,.021)
+slab(0,0,.894,1.151,-.025,.089,steel,.016)
+for side in [-1,1]:
+    slab(.404*side,0,.05,1.07,.041,.045,dark,.008)
+    for j in range(5):
+        bolt(.404*side,.473-.236*j,.066,.015)
+    slab(0,side*.524,.737,.055,.039,.025,black,.003)
+    for j in range(13):
+        slab((j-6)*.052,side*.524,.036,.012,.054,.008,edge if j%4 else safety,.002)
+panel(0,0,.786,1.027,.027,dark)
 for j in range(3):
     panel(0,.338-j*.335,.733,.31,.043,steel)
     for k in range(7):
         toggle(-.25+k*.083,.307-j*.335,.048,k*j)
+        slab(-.25+k*.083,.232-j*.335,.048,.009,.05,.009,bone,.002)
         lamp(-.25+k*.083,.416-j*.335,.049,lights[(j+k)%5] if k%4 else black)
 g.object('Fuseboard')
 

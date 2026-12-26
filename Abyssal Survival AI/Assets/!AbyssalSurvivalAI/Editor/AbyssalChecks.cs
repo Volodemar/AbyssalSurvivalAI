@@ -308,9 +308,47 @@ public static class AbyssalChecks
         Check(player.TryReturnToCockpit(), "возврат у носа");
     }
 
+    static void CheckInstruments()
+    {
+        Transform bank = hull.transform.Find("InstrumentBank");
+        float maximum = 0;
+        int outside = 0;
+        int total = 0;
+        foreach (var filter in bank.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (filter.GetComponent<TMPro.TMP_Text>())
+                continue;
+            var matrix = hull.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+            using var data = MeshUtility.AcquireReadOnlyMeshData(filter.sharedMesh);
+            using var points = new Unity.Collections.NativeArray<Vector3>(
+                data[0].vertexCount, Unity.Collections.Allocator.Temp);
+            data[0].GetVertices(points);
+            foreach (var vertex in points)
+            {
+                var point = matrix.MultiplyPoint3x4(vertex);
+                float radius = new Vector2(point.x / 2.185f, point.y / 1.605f).magnitude;
+                maximum = Mathf.Max(maximum, radius);
+                if (radius > .998f || point.z > 2.1f || point.z < -2.6f)
+                    outside++;
+            }
+            total += points.Length;
+        }
+        Check(total > 0 && outside == 0, $"приборы за внутренним бортом {outside}/{total} профиль {maximum:F5}");
+    }
+
     static void UseConsole()
     {
         var camera = player.ActiveCamera;
+        CheckInstruments();
+        foreach (int side in new[] { -1, 1 })
+        {
+            var position = new Vector2(Screen.width * (.5f + side), Screen.height * .5f);
+            Call(cockpit, "UpdateCamera", position);
+            float yaw = Mathf.DeltaAngle(0f, camera.transform.localEulerAngles.y);
+            Check(side * yaw > 0f && Call(cockpit, "FindControl", position) == null,
+                  "за границей экрана продолжается только обзор " + side);
+            cockpit.ResetView();
+        }
         Physics.SyncTransforms();
         foreach (var c in Many<CockpitControl>().OrderBy(c => c.ControlType))
         {

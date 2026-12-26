@@ -47,7 +47,8 @@ public sealed class CockpitController : MonoBehaviour
         depthNeedle.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(132f, -132f, depth));
         var mouse = Mouse.current;
         Vector2 cursor = mouse.position.ReadValue();
-        hasMousePosition |= mouse.delta.ReadValue().sqrMagnitude > 0f || mouse.leftButton.wasPressedThisFrame;
+        bool outside = DivePointer.OutsideCockpit(ref cursor);
+        hasMousePosition |= outside || mouse.delta.ReadValue().sqrMagnitude > 0f || mouse.leftButton.wasPressedThisFrame;
 
         foreach (var control in controls)
         {
@@ -62,7 +63,7 @@ public sealed class CockpitController : MonoBehaviour
                 control.gameObject.SetActive(visible);
         }
 
-        CockpitControl target = hasMousePosition ? FindControl(cursor) : null;
+        CockpitControl target = hasMousePosition && !outside ? FindControl(cursor) : null;
         if (mouse.leftButton.wasPressedThisFrame && target && Available(target.ControlType))
         {
             captured = target;
@@ -186,8 +187,6 @@ public sealed class CockpitController : MonoBehaviour
     private void UpdateCamera(Vector2 cursor)
     {
         var normalized = new Vector2(2f * cursor.x / Screen.width - 1f, 2f * cursor.y / Screen.height - 1f);
-        if (Mathf.Abs(normalized.x) > 1f || Mathf.Abs(normalized.y) > 1f)
-            return;
         float step = cameraTurnSpeed * Time.deltaTime;
         cameraYaw += TurnAmount(normalized.x) * step;
         cameraPitch -= TurnAmount(normalized.y) * step;
@@ -215,7 +214,10 @@ public sealed class CockpitController : MonoBehaviour
     private void OnApplicationFocus(bool focused)
     {
         if (!focused)
+        {
+            hasMousePosition = false;
             Release();
+        }
     }
 
     private void OnDisable()

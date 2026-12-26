@@ -1,6 +1,6 @@
 # ARCHITECTURE_GRAPH
 
-> Сгенерировано: 2026-12-26T16:21:34
+> Сгенерировано: 2026-12-26T16:53:05
 > Скрипт: script_graph.py v1.0.0
 > Проект — Abyssal Survival AI
 
@@ -77,7 +77,7 @@
 - **GameManager** — 10 (`.Instance`×9, сцен×1)
 - **GameData** — 6 (static×6)
 - **SaveService** — 4 (static×4)
-- **DivePointer** — 3 (static×3)
+- **DivePointer** — 4 (static×4)
 - **SceneLoader** — 3 (static×2, сцен×1)
 - **ReefSchool** — 3 (префабов×3)
 - **UIManager** — 2 (сцен×2)
@@ -172,7 +172,7 @@
 
 - **GameData** ← 6: BathyscapheController, ModuleController, PlayerController, SurvivalController, WorldContentGenerator, WorldController
 - **SaveService** ← 4: BathyscapheController, GameManager, PlayerController, WorldController
-- **DivePointer** ← 3: PlayerController, SwimmerController, SwimmerHUD
+- **DivePointer** ← 4: CockpitController, PlayerController, SwimmerController, SwimmerHUD
 - **SceneLoader** ← 2: GameManager, LevelController
 
 ## Синглтоны и доступ через `.Instance`
