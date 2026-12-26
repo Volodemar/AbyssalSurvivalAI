@@ -6,6 +6,7 @@ Shader "Abyss/Reef"
         _Motion("Current", Float)=0
         _Glow("Light", Float)=0
         _Rock("Rock", Float)=0
+        _Wreck("Wreck", Float)=0
     }
     SubShader
     {
@@ -24,6 +25,7 @@ Shader "Abyss/Reef"
                 half _Motion;
                 half _Glow;
                 half _Rock;
+                half _Wreck;
             CBUFFER_END
             struct A { float3 pos:POSITION; float3 normal:NORMAL; half4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct V { float4 pos:SV_POSITION; float3 p:TEXCOORD0; half3 color:COLOR; half3 n:TEXCOORD1; };
@@ -61,6 +63,15 @@ Shader "Abyss/Reef"
                     float strata = smoothstep(.26,.55,abs(sin(i.p.y*18+grit*6)));
                     color *= (.27+grit*1.38)*(.68+.32*strata);
                     color += half3(.062,.095,.028)*smoothstep(.41,.70,grit)*saturate(n.y);
+                }
+                if (_Wreck > .5)
+                {
+                    float2 st = i.p.xz + i.p.y * float2(.51,.91);
+                    float salt = Grain(st*2)*.5 + Grain(st*13)*.32 + Grain(st*39)*.18;
+                    float streaks = Grain(i.p.xz*float2(7,8)+i.p.y*.62);
+                    color *= .56 + salt*.65 + streaks*.31;
+                    color = lerp(color, half3(.036,.103,.071), saturate((salt-.57)*4)*saturate(n.y+.32)*.65);
+                    color += i.color*smoothstep(.72,.93,i.color.g)*(.75+.19*sin(_Time.y*2));
                 }
                 color += half3(.031,.076,.099)*rim + l*Caustic(i.p.xz+i.p.y*.22)*half3(.11,.18,.16);
                 return half4(Submerge(color,i.p),1);

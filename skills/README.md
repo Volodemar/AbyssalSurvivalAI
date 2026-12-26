@@ -6,6 +6,8 @@
 
 | Скилл | Назначение | Статус |
 |---|---|---|
+| `unity-survey-sites` | Размещение и проверка исследуемых мест и добычи на дне | `fixed` |
+| `unity-depth-chart` | Бортовая карта глубин, сканирование и метки объектов | `fixed` |
 | `new-project-with-ai` | Ведущий цикл создания и расширения игры через профильные скиллы | `planned` |
 | `unity-project-bootstrap` | Старт 3D URP-проекта, Unity MCP, Blender, сборка и запуск WebGL | `fixed` |
 | `unity-scene-flow` | Preload, MainMenu, Game, Play/Continue и начальное сохранение | `fixed` |
@@ -16,7 +18,7 @@
 | `unity-cockpit-modeling` | Панорама, пилот, бортовые приборы и кухня через Blender | `fixed` |
 | `unity-world-content` | Рифы, растения, рыбы, сундуки и непрерывный перенос | `fixed` |
 | `unity-fish-content` | Десять видов рыб со скелетом, Idle/Walk и определениями | `fixed` |
-| `unity-webgl-release` | Браузерный запуск, консоль и ключевой игровой цикл | `planned` |
+| `unity-webgl-release` | Браузерный запуск, консоль и ключевой игровой цикл | `fixed` |
 | `unity-resource-interaction` | Взгляд, сбор, сундуки, монеты, биомасса и их сохранение | `fixed` |
 | `unity-food-hunger` | Приготовление, еда, сытость, ресурсный HUD и сохранение | `fixed` |
 | `unity-underwater-presentation` | Глубина, лучи, взвесь, каустика и песчаное дно | `fixed` |
@@ -36,7 +38,6 @@
 
 - `unity-swimming` — длительная проверка ускорения с контролем расхода до конца вылазки.
 - `unity-dive-audio` — субъективный баланс эффектов и фонового шума на устройстве игрока.
-- `unity-webgl-release` — публичный игровой цикл после отправки версии на GitHub Pages.
 - `new-project-with-ai` — создание игры в отдельной папке по одному промпту.
 
 ## Устройство

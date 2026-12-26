@@ -25,8 +25,7 @@ public sealed class InteractionController : MonoBehaviour
             return false;
 
         player.SaveState();
-        player.Feedback.Reward(target.ResourceType == ResourceType.Chest
-            ? "Монеты   +" + target.Amount : "Биомасса   +" + target.Amount);
+        player.Feedback.Reward(target.RewardLabel);
         SetTarget(null, null);
         return true;
     }
@@ -83,9 +82,13 @@ public sealed class InteractionController : MonoBehaviour
         interactionText.gameObject.SetActive(CurrentTarget != null || CurrentModule != null);
         if (CurrentTarget != null)
         {
-            string label = CurrentTarget.ResourceType == ResourceType.Chest ? "Открыть сундук" : CurrentTarget.ResourceType == ResourceType.Fish ? "Поймать рыбу" : "Собрать растение";
-            string resource = CurrentTarget.ResourceType == ResourceType.Chest ? " монет" : " биомассы";
-            interactionText.text = "[E]  " + label + " +" + CurrentTarget.Amount + resource;
+            interactionText.text = CurrentTarget.ResourceType switch
+            {
+                ResourceType.Chest => $"[E]  Открыть сундук   +{CurrentTarget.Amount} монет",
+                ResourceType.Plant => $"[E]  Собрать растение   +{CurrentTarget.Amount} биомассы",
+                ResourceType.Fish => $"[E]  Поймать рыбу   +{CurrentTarget.Amount} биомассы",
+                _ => "[E]  " + CurrentTarget.RewardLabel
+            };
         }
         else if (CurrentModule != null)
             interactionText.text = "[E]  " + CurrentModule.Definition.DisplayName;

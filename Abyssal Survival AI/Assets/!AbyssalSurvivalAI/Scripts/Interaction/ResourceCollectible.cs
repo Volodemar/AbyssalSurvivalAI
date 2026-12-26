@@ -4,7 +4,13 @@ public enum ResourceType
 {
     Plant,
     Fish,
-    Chest
+    Chest,
+    Wood,
+    Metal,
+    Crystal,
+    FieldPlan,
+    BoostPlan,
+    AirPlan
 }
 
 [RequireComponent(typeof(Collider))]
@@ -19,6 +25,17 @@ public sealed class ResourceCollectible : MonoBehaviour
 
     public string ResourceId { get; private set; }
     public ResourceType ResourceType { get; private set; }
+    public string RewardLabel => ResourceType switch
+    {
+        ResourceType.Wood => $"Древесина   +{Amount}",
+        ResourceType.Metal => $"Металл   +{Amount}",
+        ResourceType.Crystal => $"Кристаллы   +{Amount}",
+        ResourceType.FieldPlan => "Схема   /   Усилитель поля",
+        ResourceType.BoostPlan => "Схема   /   Разгонный блок",
+        ResourceType.AirPlan => "Схема   /   Регенератор",
+        ResourceType.Chest => $"Монеты   +{Amount}",
+        _ => $"Биомасса   +{Amount}"
+    };
     public int Amount { get; private set; }
     public bool IsCollected => collected;
 

@@ -45,6 +45,10 @@ public sealed class WorldContentGenerator : MonoBehaviour
     private readonly HashSet<Cell> desiredCells = new HashSet<Cell>();
     private readonly List<Cell> removedCells = new List<Cell>();
     private readonly Dictionary<Cell, GameObject> patrols = new();
+    private readonly Dictionary<Vector2Int, SurveySite> sites = new();
+    private readonly List<Vector2Int> retired = new();
+    private static readonly int Lamp = Shader.PropertyToID("_DiveLamp");
+    public bool LightOn { get; private set; }
     private readonly Dictionary<Cell, GameObject> gardens = new();
     private Vector2 lastCenter = Vector2.positiveInfinity;
     private float nextSelection;
@@ -57,6 +61,9 @@ public sealed class WorldContentGenerator : MonoBehaviour
 
     public IEnumerable<ResourceCollectible> Resources()
     {
+        foreach (var site in sites.Values)
+            foreach (var loot in site.Loot)
+                yield return loot;
         foreach (var item in plants.Values)
             yield return item.GetComponent<ResourceCollectible>();
         foreach (var item in fishes.Values)
@@ -73,7 +80,7 @@ public sealed class WorldContentGenerator : MonoBehaviour
 
     public void Initialize()
     {
-        if (world == null || definition == null || definition.PlantPrefabs.Length == 0 || definition.FishDefinitions.Length < 10 || definition.ReefPrefabs.Length == 0 || definition.Gardens.Length == 0 || player == null || definition.ChestPrefab == null)
+        if (world == null || definition == null || definition.PlantPrefabs.Length == 0 || definition.FishDefinitions.Length < 10 || definition.ReefPrefabs.Length == 0 || definition.Sites.Length != System.Enum.GetValues(typeof(SiteKind)).Length || definition.Gardens.Length == 0 || player == null || definition.ChestPrefab == null)
         {
             Debug.LogError("Error: В WorldContentGenerator не назначены world, definition или префабы");
             return;
@@ -92,6 +99,8 @@ public sealed class WorldContentGenerator : MonoBehaviour
 
     private void OnWorldRecentered(Vector3 localShift)
     {
+        foreach (var site in sites.Values)
+            site.transform.position += localShift;
         foreach (var reef in reefs.Values)
             reef.transform.position += localShift;
         foreach (GameObject plant in plants.Values)
@@ -127,18 +136,18 @@ public sealed class WorldContentGenerator : MonoBehaviour
             lastCenter = center;
             PopulateNearby(center);
         }
-        if (!player.InDanger)
+        if (!player.InDanger || world.Survey.Sanctuary(center, out _))
         {
             Hunter = null;
             return;
         }
-        if (Hunter && Hunter.CanHunt && (Hunter.transform.position - observer).sqrMagnitude < 65f * 65f)
+        if (Hunter && Hunter.CanHunt && (Hunter.transform.position - observer).sqrMagnitude < FishController.Detection * FishController.Detection)
             return;
         Hunter = null;
         if (Time.time < nextSelection)
             return;
         nextSelection = Time.time + .33f;
-        float nearest = 65f * 65f;
+        float nearest = FishController.Detection * FishController.Detection;
         SelectHunter(fishes.Values, observer, ref nearest);
         SelectHunter(patrols.Values, observer, ref nearest);
     }
@@ -155,8 +164,59 @@ public sealed class WorldContentGenerator : MonoBehaviour
         }
     }
 
+    private void LateUpdate()
+    {
+        if (!IsInitialized || !player.IsInitialized || player.Paused)
+            return;
+        bool inside = false;
+        if (player.IsSwimming)
+        {
+            Vector3 position = player.Swimmer.transform.position;
+            foreach (var site in sites.Values)
+            {
+                if ((site.transform.position - position).sqrMagnitude > 21 * 21)
+                    continue;
+                inside |= site.InsideHold(player.ActiveCamera.transform.position);
+                if (player.InDanger && site.Poisonous(position))
+                    player.TryHit(0, false, default, true);
+            }
+        }
+        if (inside != LightOn)
+        {
+            LightOn = inside;
+            Shader.SetGlobalFloat(Lamp, inside ? 1f : 0f);
+        }
+    }
+
+    private void PopulateSites(Vector2 center)
+    {
+        retired.Clear();
+        foreach (var pair in sites)
+        {
+            var gap = pair.Value.Point.Position - center;
+            if (Mathf.Max(Mathf.Abs(gap.x), Mathf.Abs(gap.y)) > 220f)
+                retired.Add(pair.Key);
+        }
+        foreach (var key in retired)
+        {
+            Destroy(sites[key].gameObject);
+            sites.Remove(key);
+        }
+        foreach (var point in world.Survey.Around(center, 205f))
+        {
+            if (sites.ContainsKey(point.Cell))
+                continue;
+            var p = ToLocal(point.Position.x, point.Position.y);
+            p.y = world.SampleSurfaceHeight(p);
+            var site = Instantiate(definition.Sites[(int)point.Kind], p, Quaternion.Euler(0, point.Heading, 0), transform);
+            site.Initialize(point, player, world);
+            sites.Add(point.Cell, site);
+        }
+    }
+
     private void PopulateNearby(Vector2 center)
     {
+        PopulateSites(center);
         desiredCells.Clear();
         const int stride = 74;
         int px = Mathf.RoundToInt(center.x / stride);
@@ -169,7 +229,7 @@ public sealed class WorldContentGenerator : MonoBehaviour
             if (patrols.ContainsKey(cell))
                 continue;
             var species = definition.FishDefinitions[8];
-            Vector3 p = ToLocal(x * stride - 18, z * stride + 18);
+            Vector3 p = ToLocal(x * stride - 32, z * stride + 28);
             p.y = world.SampleSurfaceHeight(p) + 10f;
             var patrol = Instantiate(species.Prefab, p, Quaternion.identity, transform);
             patrol.name = $"Patrol_{x}_{z}";
@@ -196,7 +256,7 @@ public sealed class WorldContentGenerator : MonoBehaviour
             float az = spacing * (z + .1f + .8f * Value(x,z,91));
             if (Mathf.Abs(ax) < 10 && az > -10 && az < 18)
                 continue;
-            if ((new Vector2(ax,az) - center).sqrMagnitude <= 75 * 75)
+            if ((new Vector2(ax,az) - center).sqrMagnitude <= 75 * 75 && !world.Survey.Reserved(new Vector2(ax,az), 17))
                 PlaceGarden(new Cell(x,z), ax, az, Value(x,z,92) < .14f, Value(x,z,93) < .08f);
         }
         if (center.sqrMagnitude < 90 * 90)
@@ -237,7 +297,7 @@ public sealed class WorldContentGenerator : MonoBehaviour
                 continue;
             float ax = spacing * (x + Value(x, z, 64));
             float az = spacing * (z + Value(x, z, 65));
-            if (Mathf.Abs(ax) < 27f && az > -12f && az < 48f)
+            if ((Mathf.Abs(ax) < 27f && az > -12f && az < 48f) || world.Survey.Reserved(new Vector2(ax,az), 25))
                 continue;
             PlaceReef(new Cell(x,z), ax, az, Hash(x,z,66) % definition.ReefPrefabs.Length,
                 Mathf.Lerp(0.7f, 1.65f, Value(x,z,67)));
@@ -287,7 +347,7 @@ public sealed class WorldContentGenerator : MonoBehaviour
                 float absoluteX = (x + Value(x, z, 2)) * cellSize;
                 float absoluteZ = (z + Value(x, z, 3)) * cellSize;
                 Vector3 local = ToLocal(absoluteX, absoluteZ);
-                if (Outside(local))
+                if (Outside(local) || world.Survey.Reserved(new Vector2(absoluteX, absoluteZ), 17))
                     continue;
                 desiredCells.Add(cell);
                 if (plants.ContainsKey(cell))
@@ -437,7 +497,7 @@ public sealed class WorldContentGenerator : MonoBehaviour
                 float absoluteX = (x + Value(x, z, 22)) * cellSize;
                 float absoluteZ = (z + Value(x, z, 23)) * cellSize;
                 Vector3 local = ToLocal(absoluteX, absoluteZ);
-                if (Outside(local))
+                if (Outside(local) || world.Survey.Reserved(new Vector2(absoluteX, absoluteZ), 33))
                     continue;
                 desiredCells.Add(cell);
                 if (chests.ContainsKey(cell))
@@ -545,6 +605,7 @@ public sealed class WorldContentGenerator : MonoBehaviour
 
     private void OnDisable()
     {
+        Shader.SetGlobalFloat(Lamp, 0);
         if (world != null)
             world.Recentered -= OnWorldRecentered;
     }

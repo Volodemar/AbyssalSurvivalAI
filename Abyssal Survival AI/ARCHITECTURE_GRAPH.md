@@ -1,6 +1,6 @@
 # ARCHITECTURE_GRAPH
 
-> Сгенерировано: 2026-12-26T18:25:29
+> Сгенерировано: 2026-12-26T19:58:47
 > Скрипт: script_graph.py v1.0.0
 > Проект — Abyssal Survival AI
 
@@ -8,15 +8,15 @@
 
 ## Сводка
 
-- Классов: **44**
-  - MonoBehaviour: 26
-  - Plain: 12
+- Классов: **48**
+  - MonoBehaviour: 28
+  - Plain: 14
   - ScriptableObject: 5
   - Editor: 1
 - Интерфейсов: **0**
-- Структур: **1**
+- Структур: **2**
 - Сцен (.unity): **4**
-- Префабов с пользовательскими скриптами: **29** из 38
+- Префабов с пользовательскими скриптами: **40** из 52
 - Полей `[Inject]`: **0**
 - Синглтонов (`static Instance`): **1**
 - Шейдеров: **28** (22 .shader, 2 .hlsl, 0 .compute, 4 .shadergraph)
@@ -25,11 +25,12 @@
 
 Подсчёт файлов по top-level папкам `Assets/`. Колонки: cs, shader+hlsl, prefab, unity, asset, mat, всего.
 
-- `Assets/!AbyssalSurvivalAI/` — cs:39 sh:9 prefab:38 unity:3 asset:19 mat:34 всего:142
-  - `Assets/!AbyssalSurvivalAI/Materials/` — cs:0 sh:0 prefab:0 unity:0 asset:0 mat:33 всего:33
-  - `Assets/!AbyssalSurvivalAI/Prefabs/` — cs:0 sh:0 prefab:38 unity:0 asset:0 mat:0 всего:38
-  - `Assets/!AbyssalSurvivalAI/Scripts/` — cs:35 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:35
-  - `Assets/!AbyssalSurvivalAI/Settings/` — cs:0 sh:0 prefab:0 unity:0 asset:19 mat:1 всего:20
+- `Assets/!AbyssalSurvivalAI/` — cs:43 sh:9 prefab:52 unity:3 asset:22 mat:37 всего:166
+  - `Assets/!AbyssalSurvivalAI/Editor/` — cs:5 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:5
+  - `Assets/!AbyssalSurvivalAI/Materials/` — cs:0 sh:0 prefab:0 unity:0 asset:0 mat:36 всего:36
+  - `Assets/!AbyssalSurvivalAI/Prefabs/` — cs:0 sh:0 prefab:52 unity:0 asset:0 mat:0 всего:52
+  - `Assets/!AbyssalSurvivalAI/Scripts/` — cs:38 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:38
+  - `Assets/!AbyssalSurvivalAI/Settings/` — cs:0 sh:0 prefab:0 unity:0 asset:22 mat:1 всего:23
   - `Assets/!AbyssalSurvivalAI/Shaders/` — cs:0 sh:9 prefab:0 unity:0 asset:0 mat:0 всего:9
 - `Assets/Readme.asset/` — cs:0 sh:0 prefab:0 unity:0 asset:1 mat:0 всего:1
 - `Assets/Scenes/` — cs:0 sh:0 prefab:0 unity:1 asset:0 mat:0 всего:1
@@ -75,10 +76,11 @@
 
 Метрика: сумма входящих ссылок (`[Inject]` + `.Instance` + статический доступ + сцены + префабы).
 
-- **ResourceCollectible** — 20 (префабов×20)
-- **FishController** — 15 (префабов×15)
-- **GameManager** — 10 (`.Instance`×9, сцен×1)
-- **GameData** — 6 (static×6)
+- **ResourceCollectible** — 28 (префабов×28)
+- **FishController** — 16 (static×1, префабов×15)
+- **GameManager** — 12 (`.Instance`×11, сцен×1)
+- **SurveySite** — 11 (префабов×11)
+- **GameData** — 8 (static×8)
 - **SaveService** — 4 (static×4)
 - **DivePointer** — 4 (static×4)
 - **SceneLoader** — 3 (static×2, сцен×1)
@@ -99,7 +101,6 @@
 - **SurvivalController** — 1 (сцен×1)
 - **PlayerController** — 1 (сцен×1)
 - **LevelController** — 1 (сцен×1)
-- **InteractionController** — 1 (сцен×1)
 
 ## Иерархия наследования
 
@@ -110,6 +111,7 @@
   - ChestController
   - CockpitControl
   - CockpitController
+  - DepthChart
   - DiveFeedback
   - FishController
   - GameManager
@@ -121,6 +123,7 @@
   - ReefSchool
   - ResourceCollectible
   - SceneLoader
+  - SurveySite
   - SurvivalController
   - SwimmerController
   - SwimmerHUD
@@ -143,21 +146,21 @@
 - *Editor* (внешний)
   - ReadmeEditor
 
-**Классы без базы и без наследников (12):** AbyssalBuild, AbyssalChecks, AbyssalReefs, AbyssalTextures, DivePointer, GameData, Layout, Rock, SaveGameData, SaveService, SceneNames, Section
+**Классы без базы и без наследников (14):** AbyssalBuild, AbyssalChecks, AbyssalReefs, AbyssalSites, AbyssalTextures, DivePointer, GameData, Layout, Rock, SaveGameData, SaveService, SceneNames, Section, SurveyGrid
 
 ## Менеджеры, контроллеры, системы, сервисы
 
 Авто-выборка по суффиксам имени (`*Manager`, `*Controller`, `*System`, `*Service`). Часто отражают «ролевую» архитектуру проекта независимо от количества входящих ссылок.
 
 ### *Manager (2)
-- **GameManager** (`Assets/!AbyssalSurvivalAI/Scripts/Application/GameManager.cs`) — instance×9, сцен×1
+- **GameManager** (`Assets/!AbyssalSurvivalAI/Scripts/Application/GameManager.cs`) — instance×11, сцен×1
 - **UIManager** (`Assets/!AbyssalSurvivalAI/Scripts/UI/UIManager.cs`) — сцен×2
 
 ### *Controller (11)
 - **BathyscapheController** (`Assets/!AbyssalSurvivalAI/Scripts/Vehicle/BathyscapheController.cs`) — сцен×1, префабов×1
 - **ChestController** (`Assets/!AbyssalSurvivalAI/Scripts/Interaction/ChestController.cs`) — префабов×1
 - **CockpitController** (`Assets/!AbyssalSurvivalAI/Scripts/Vehicle/CockpitController.cs`) — сцен×1, префабов×1
-- **FishController** (`Assets/!AbyssalSurvivalAI/Scripts/World/FishController.cs`) — префабов×15
+- **FishController** (`Assets/!AbyssalSurvivalAI/Scripts/World/FishController.cs`) — static×1, префабов×15
 - **InteractionController** (`Assets/!AbyssalSurvivalAI/Scripts/Interaction/InteractionController.cs`) — сцен×1
 - **LevelController** (`Assets/!AbyssalSurvivalAI/Scripts/Level/LevelController.cs`) — сцен×1
 - **ModuleController** (`Assets/!AbyssalSurvivalAI/Scripts/Vehicle/ModuleController.cs`) — сцен×1, префабов×1
@@ -173,7 +176,7 @@
 
 Классы к которым обращаются как `Class.Member` (не `.Instance`, не `[Inject]`). Типично — `EventManager`, статические утилиты, контейнеры данных, message-bus.
 
-- **GameData** ← 6: BathyscapheController, ModuleController, PlayerController, SurvivalController, WorldContentGenerator, WorldController
+- **GameData** ← 8: BathyscapheController, DepthChart, ModuleController, PlayerController, SurveySite, SurvivalController, WorldContentGenerator, WorldController
 - **SaveService** ← 4: BathyscapheController, GameManager, PlayerController, WorldController
 - **DivePointer** ← 4: CockpitController, PlayerController, SwimmerController, SwimmerHUD
 - **SceneLoader** ← 2: GameManager, LevelController
@@ -181,7 +184,7 @@
 ## Синглтоны и доступ через `.Instance`
 
 ### Объявленные `static Instance`:
-- **GameManager** ← 9 потребителей: AbyssalChecks, BathyscapheController, LevelController, ModuleController, PlayerController, SurvivalController, UIWindowMainMenu, WorldContentGenerator и ещё 1
+- **GameManager** ← 11 потребителей: AbyssalChecks, BathyscapheController, DepthChart, LevelController, ModuleController, PlayerController, SurveySite, SurvivalController и ещё 3
 
 ### Доступ через `.Instance` без явного объявления:
 (унаследованная Instance, MonoBehaviour-singleton-template, или статический контейнер)
@@ -201,8 +204,10 @@
 Путь без расширения; общий префикс `Assets/` опущен.
 
 - **FishController, ResourceCollectible** (15): `!AbyssalSurvivalAI/Prefabs/Fish/` → BlueTang, Butterflyfish, Clownfish, Grouper, Lionfish, Ray, ReefFishAngel, ReefFishBlue, ReefFishGold, Shark · `!AbyssalSurvivalAI/Prefabs/World/Fish/` → Ray, ReefFishAngel и ещё 3
+- **ResourceCollectible, SurveySite** (8): `!AbyssalSurvivalAI/Prefabs/World/Sites/` → Brig, Helicopter, Impact, Rift, Saucer, Steamer, Submarine, Tank
 - **ResourceCollectible** (4): `!AbyssalSurvivalAI/Prefabs/World/Plants/` → CoralViolet, KelpEmerald, KelpTeal, SeaGrassGold
 - **ReefSchool** (3): `!AbyssalSurvivalAI/Prefabs/World/` → Anemones, Nursery, Seagrass
+- **SurveySite** (3): `!AbyssalSurvivalAI/Prefabs/World/Sites/` → Arcade, Rotunda, Temple
 
 Одиночные наборы, по папкам:
 
@@ -213,7 +218,7 @@
 - UIWindowModule: UIWindowModule
 - UIWindowPause: UIWindowPause
 **`!AbyssalSurvivalAI/Prefabs/Vehicles/`**
-- Bathyscaphe: BathyscapheController, CockpitControl, CockpitController, ModuleController, ModuleSlot
+- Bathyscaphe: BathyscapheController, CockpitControl, CockpitController, DepthChart, ModuleController, ModuleSlot
 **`!AbyssalSurvivalAI/Prefabs/World/`**
 - Chest: ChestController, ResourceCollectible
 
@@ -227,5 +232,5 @@ Editor/Tests папки исключены.
 
 ## Большие файлы (> 500 строк)
 
-- `Assets/!AbyssalSurvivalAI/Scripts/World/WorldContentGenerator.cs` — 552 строк (главный класс: WorldContentGenerator)
-- `Assets/!AbyssalSurvivalAI/Editor/AbyssalChecks.cs` — 541 строк (главный класс: AbyssalChecks)
+- `Assets/!AbyssalSurvivalAI/Editor/AbyssalChecks.cs` — 708 строк (главный класс: AbyssalChecks)
+- `Assets/!AbyssalSurvivalAI/Scripts/World/WorldContentGenerator.cs` — 613 строк (главный класс: WorldContentGenerator)

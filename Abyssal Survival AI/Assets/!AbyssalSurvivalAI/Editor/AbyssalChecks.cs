@@ -188,9 +188,38 @@ public static class AbyssalChecks
         Check(sample.Ended && reason == "Истощение", "гибель от голода в кресле");
         sample.Initialize();
         sample.SetSwimming(true);
-        sample.SharkBite();
+        sample.Wound(false);
+        Check(sample.Health == 2 && !sample.Ended, "первый укус");
+        sample.Wound(false);
+        Check(sample.Health == 1 && !sample.Ended, "второй укус");
+        sample.Wound(false);
         Check(sample.Ended && reason == "Нападение акулы", "гибель от акулы");
+        sample.Initialize();
+        sample.SetSwimming(true);
+        sample.Wound(true);
+        sample.Wound(false);
+        Call(sample, "Tick", 12f);
+        Check(sample.Health == 1, "неполная сытость без лечения");
+        sample.SetSwimming(false);
+        sample.TryAddResource(ResourceType.Plant, 3, "rations");
+        Check(sample.TryCookFood() && sample.TryEatFood() && sample.FullSeconds == 30, "полное питание");
+        Call(sample, "Tick", 9.9f);
+        Check(sample.Health == 1, "раннего лечения нет");
+        Call(sample, "Tick", .2f);
+        Check(sample.Health == 2, "одна ячейка за десять секунд");
+        var voyage = new GameData();
+        voyage.SetExpedition(sample);
+        voyage.Current.discoveries.Add(new Vector2Int(-3, 5));
+        Check(voyage.TryLoad(voyage.ToJson()) && voyage.Health == 2 && voyage.Current.fullSeconds > 19 &&
+              voyage.Current.discoveries.Single() == new Vector2Int(-3,5), "загрузка здоровья и открытий");
+        Call(sample, "Tick", 21f);
+        Check(sample.Health == 3 && sample.FullSeconds == 0 && sample.Hunger < 100, "полное излечение и расход");
+        sample.SetSwimming(true);
+        for (int i = 0; i < 3; i++)
+            sample.Wound(true);
+        Check(sample.Ended && reason == "Ядовитые шипы", "отравление");
         Object.DestroyImmediate(sample.gameObject);
+        CheckSites();
         var pilot = hull.GetComponentsInChildren<Transform>(true).Single(t => t.name == "PlayerModel");
         var helmet = hull.GetComponentsInChildren<Transform>(true).Single(t => t.name == "PlayerHelmet");
         var cylinder = hull.transform.Find("InstrumentBank/AirDock/AirCylinder");
@@ -301,6 +330,69 @@ public static class AbyssalChecks
         started = Time.time;
     }
 
+    static void CheckSites()
+    {
+        var data = new GameData();
+        Check(data.TryLoad("{\"version\":1,\"hasPlayerState\":true}") && data.Health == 3 && data.Current.discoveries.Count == 0,
+              "старый рейс получает полное здоровье и пустую карту");
+        var tank = new GameObject("AirRecovery").AddComponent<SurvivalController>();
+        tank.Initialize();
+        tank.SetSwimming(true);
+        tank.Rebreather = true;
+        Call(tank, "Tick", 10f);
+        Check(Mathf.Abs(tank.Oxygen - 93.5f) < .001f, "регенератор экономит 35% воздуха");
+        Object.DestroyImmediate(tank.gameObject);
+        Check(One<DepthChart>().MarkCount == 0 && !modules.TriggerScan(), "до покупки и сканирования карта без меток");
+        var catalog = AssetDatabase.LoadAssetAtPath<WorldContentDefinition>("Assets/!AbyssalSurvivalAI/Settings/WorldContentDefinition.asset");
+        var points = world.Survey.Around(Vector2.zero, 500).ToArray();
+        Check(points.Select(p => p.Kind).Distinct().Count() == 11, "один квадрат включает все виды");
+        foreach (var point in points.GroupBy(s => s.Kind).Select(g => g.OrderBy(p => p.Position.sqrMagnitude).First()))
+        {
+            Vector3 at = new Vector3(point.Position.x, 0, point.Position.y);
+            at.y = world.SampleSurfaceHeight(at);
+            Debug.Log($"[Место] {point.Kind} {at.x} {at.y:F3} {at.z} {point.Heading}");
+            var copy = Object.Instantiate(catalog.Sites[(int)point.Kind], at, Quaternion.Euler(0,point.Heading,0));
+            copy.Initialize(point, player, world);
+            Physics.SyncTransforms();
+            var solid = copy.GetComponent<MeshCollider>();
+            Check(Mathf.Abs(point.Height - at.y) < .02f && solid.bounds.size.magnitude > 6 &&
+                  copy.Loot.Length > 0 && copy.Loot.Select(t => t.ResourceId).Distinct().Count() == copy.Loot.Length &&
+                  copy.Loot.All(t => t.GetComponent<Collider>().isTrigger && t.GetComponent<Collider>().enabled),
+                  "опора и награды " + point.Kind);
+            if (point.Ship || point.Ruins)
+            {
+                var side = point.Ship ? copy.transform.right : copy.transform.forward;
+                var start = at - side * (point.Ship ? 7 : 12) + Vector3.up * 2.85f;
+                bool blocked = Physics.CapsuleCastAll(start - Vector3.up * .5f, start + Vector3.up * .5f, .35f,
+                                                     side, point.Ship ? 14 : 11, ~0, QueryTriggerInteraction.Ignore)
+                                      .Any(hit => hit.collider == solid);
+                Check(!blocked && solid.Raycast(new Ray(at + Vector3.up * 2.85f, Vector3.down), out _, 4),
+                      "капсула входит, пол твёрдый " + point.Kind);
+                if (point.Ship)
+                    Check(copy.InsideHold(at + Vector3.up * 2.5f) && !copy.InsideHold(start) &&
+                          solid.Raycast(new Ray(at + Vector3.up * 2.5f, Vector3.up), out _, 4),
+                          "фонарь и крыша " + point.Kind);
+                else
+                    Check(copy.Loot.Count(t => t.ResourceType == ResourceType.Chest) == 1 &&
+                          copy.GetComponentsInChildren<ReefSchool>().Length == 5 &&
+                          world.Survey.Sanctuary(point.Position, out _), "оазис " + point.Kind);
+            }
+            if (point.Kind is SiteKind.Impact or SiteKind.Saucer or SiteKind.Rift)
+            {
+                var thorn = copy.transform.Find("Finds/Venom0");
+                Check(copy.Poisonous(thorn.position + Vector3.up) &&
+                      !copy.Poisonous(thorn.position + Vector3.up * 4f), "яд у шипов " + point.Kind);
+            }
+            var reward = copy.Loot[0];
+            var key = reward.ResourceId;
+            data.MarkResourceCollected(key);
+            var recovered = new GameData();
+            Check(recovered.TryLoad(data.ToJson()) && recovered.IsResourceCollected(key) &&
+                  reward.Collect() && !reward.Collect(), "однократность находки " + point.Kind);
+            Object.DestroyImmediate(copy.gameObject);
+        }
+    }
+
     static void CollectChest()
     {
         var i = One<InteractionController>();
@@ -339,6 +431,17 @@ public static class AbyssalChecks
             Check(!slot.Previewing, slot.name + " уход с места монтажа");
             modules.OpenPurchase(slot);
             Check(slot.Previewing, slot.name + " проекция при покупке");
+            if (slot.Definition.Plan != Blueprint.None)
+            {
+                Check(!modules.PurchaseCurrent(), "без схемы монтаж недоступен " + slot.name);
+                var life = player.Survival;
+                life.TryAddResource(slot.Definition.Plan == Blueprint.Field ? ResourceType.FieldPlan :
+                    slot.Definition.Plan == Blueprint.Air ? ResourceType.AirPlan : ResourceType.BoostPlan, 1, slot.name);
+                Check(!modules.PurchaseCurrent(), "без материалов монтаж недоступен " + slot.name);
+                life.TryAddResource(ResourceType.Wood, slot.Definition.Wood, "wood");
+                life.TryAddResource(ResourceType.Metal, slot.Definition.Metal, "metal");
+                life.TryAddResource(ResourceType.Crystal, slot.Definition.Crystals, "crystal");
+            }
             Check(player.Shopping && player.enabled && modules.PurchaseCurrent() && !modules.PurchaseCurrent(),
                   slot.Definition.Id + " покупка");
             Check(!slot.Previewing && view.sharedMaterial.shader.name == "Abyss/Reef" && view.gameObject.activeSelf,
@@ -349,10 +452,50 @@ public static class AbyssalChecks
                   "видимый модуль " + slot.name + " " + bounds.size + " центр " +
                       (bounds.center - hull.transform.position));
         }
+        Call(modules, "ApplyEffects");
+        Check(player.Radius == 20 && player.Survival.Rebreather && Mathf.Approximately(hull.Acceleration, 6f) &&
+              player.Survival.Wood == 0 && player.Survival.Metal == 0 && player.Survival.Crystals == 0,
+              "три схемы и однократное списание сырья");
         Check(hull.MaximumSpeed == 6 && hull.MaximumTurnSpeed == 45 && player.Survival.NutritionMultiplier == 1.5f,
               "эффекты");
         player.Swimmer.RestoreState(hull.transform.position + hull.transform.forward * 6f, 0, 0);
         Check(player.TryReturnToCockpit(), "возврат у носа");
+    }
+
+    static void CheckChartView(Transform bank)
+    {
+        Transform chart = bank.Find("Chart/Depth");
+        Transform eye = player.ActiveCamera.transform;
+        int covered = 0;
+        var probe = new GameObject("Sight").AddComponent<MeshCollider>();
+        try
+        {
+            foreach (var filter in hull.GetComponentsInChildren<MeshFilter>())
+            {
+                if (filter.transform == chart || filter.gameObject.layer == 2 || !filter.sharedMesh ||
+                    filter.GetComponent<TMPro.TMP_Text>() || filter.name == "Viewport" || filter.name == "SafeField")
+                    continue;
+                probe.transform.SetPositionAndRotation(filter.transform.position, filter.transform.rotation);
+                probe.transform.localScale = filter.transform.lossyScale;
+                probe.sharedMesh = filter.sharedMesh;
+                Physics.SyncTransforms();
+                int blocked = 0;
+                for (int x = -5; x <= 5; x++)
+                for (int y = -5; y <= 5; y++)
+                {
+                    Vector3 pixel = chart.TransformPoint(x * .098f, y * .098f, 0);
+                    Vector3 delta = pixel - eye.position;
+                    if (probe.Raycast(new Ray(eye.position, delta.normalized), out var hit, delta.magnitude - .006f))
+                        blocked++;
+                }
+                covered += blocked;
+            }
+            Check(covered == 0, "перекрытия по сетке 11 × 11 из кресла " + covered);
+        }
+        finally
+        {
+            Object.DestroyImmediate(probe.gameObject);
+        }
     }
 
     static void CheckInstruments()
@@ -370,6 +513,7 @@ public static class AbyssalChecks
             using var points = new Unity.Collections.NativeArray<Vector3>(
                 data[0].vertexCount, Unity.Collections.Allocator.Temp);
             data[0].GetVertices(points);
+            int before = outside;
             foreach (var vertex in points)
             {
                 var point = matrix.MultiplyPoint3x4(vertex);
@@ -378,8 +522,11 @@ public static class AbyssalChecks
                 if (radius > .998f || point.z > 2.1f || point.z < -2.6f)
                     outside++;
             }
+            if (outside > before)
+                Check(false, filter.name + " выступает за обшивку");
             total += points.Length;
         }
+        CheckChartView(bank);
         Check(total > 0 && outside == 0, $"приборы за внутренним бортом {outside}/{total} профиль {maximum:F5}");
     }
 
@@ -451,6 +598,7 @@ public static class AbyssalChecks
         cockpit.ResetView();
         Call(cockpit, "RefreshInstruments");
         Check(!gold.activeSelf && counter.text == "0", "пустой сундук");
+        Check(One<DepthChart>().MarkCount == world.Survey.Around(Vector2.zero,500).Count(), "метки карты после скана");
         Check(modules.ScanActive && !modules.TriggerScan() && !modules.SonarReady && !modules.TriggerSonar(),
               "скан и импульс");
         hull.SetVerticalInput(0);
@@ -479,9 +627,12 @@ public static class AbyssalChecks
         player.Swimmer.RestoreState(hull.transform.position + Vector3.up * 13.95f, 0, 0);
         Check(player.Protected && !player.CanReturn && !player.InDanger && !player.TryHit(18,true),
               "защита продолжается за пределами посадки");
-        player.Swimmer.RestoreState(hull.transform.position + Vector3.up * 14.05f, 0, 0);
+        player.Swimmer.RestoreState(hull.transform.position + Vector3.up * 20.05f, 0, 0);
         Check(!player.Protected && player.InDanger && player.SafeMargin < 0, "пересечение поля");
-        player.Swimmer.RestoreState(hull.transform.position + Vector3.right * 16 + Vector3.up * 20, 0, 0);
+        player.Swimmer.RestoreState(hull.transform.position + Vector3.right * 21, 0, 0);
+        Call(content, "Update");
+        Check(!content.Hunter, "выход за поле сбоку вне досягаемости патруля");
+        player.Swimmer.RestoreState(shark.transform.position + Vector3.up * 11, 0, 0);
         started = Time.time;
     }
 
@@ -498,6 +649,11 @@ public static class AbyssalChecks
               "погоня сокращает расстояние " + gap);
         shark = hunter;
         Check(hunter.Hunting && player.InDanger && player.Survival.Oxygen <= oxygen, "опасность вне поля");
+        var eye = player.ActiveCamera.transform;
+        var source = eye.position - eye.forward * 2f;
+        Check(player.TryHit(18, true, source) && player.Survival.Health == 2 &&
+              Vector3.Dot(eye.forward, (source - eye.position).normalized) > .999f && !player.TryHit(18, true, source),
+              "укус разворачивает на акулу и не повторяется за кадр");
         hunter.ApplyScare(hunter.transform.position, 2f, 20f);
         player.Swimmer.RestoreState(hull.transform.position + hull.transform.right * 3.4f, 0, 0);
         Check(player.TryReturnToCockpit(), "возврат перед переносом");
@@ -512,15 +668,26 @@ public static class AbyssalChecks
         world.RecenterObserver();
         Check(Math.Abs(hull.transform.position.x + world.WorldOffset.x - absolute) < .01f,
               "перенос корпуса " + world.WorldOffset + " " + world.LastGenerationMilliseconds + " мс");
+        var chart = One<DepthChart>();
+        Call(chart, "Render", false);
+        var retained = world.Survey.Around(Vector2.zero, 500)
+                            .Where(p => Mathf.Abs(p.Position.x - absolute) <= 500).ToArray();
+        Check(chart.MarkCount == retained.Length && retained.Length > 0,
+              "перенос карты сохраняет только открытые метки в пределах квадрата");
+        var marker = retained.First();
+        var local = new Vector3(marker.Position.x - world.WorldOffset.x, 0, marker.Position.y);
+        Check(Mathf.Abs(marker.Height - world.SampleSurfaceHeight(local)) < .02f,
+              "перенос не меняет дно у открытой метки");
         var plants = content.Resources()
-                         .Where(r => r.ResourceType == ResourceType.Plant && r.transform.position.x > 400)
+                         .Where(r => r.ResourceType == ResourceType.Plant && r.ResourceId.StartsWith("Plant:") && r.transform.position.x > 400)
                          .ToList();
         var err =
             plants.Max(r => Mathf.Abs(r.transform.position.y - world.SampleSurfaceHeight(r.transform.position) - .02f));
         Check(err < .01f, "новые растения " + plants.Count + " максимальная ошибка " + err);
         player.ExitBathyscaphe();
-        player.Swimmer.RestoreState(hull.transform.position + Vector3.up * 18f, 0, 0);
+        player.Swimmer.RestoreState(hull.transform.position + Vector3.up * 23f, 0, 0);
         float oxygen = player.Survival.Oxygen;
+        typeof(PlayerController).GetField("protectedUntil", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(player, 0f);
         Check(player.TryHit(8, false) && !player.TryHit(8, false) && player.Survival.Oxygen == oxygen - 8,
               "крылатка и пауза между ударами");
         var slot = Many<ModuleSlot>()[0];

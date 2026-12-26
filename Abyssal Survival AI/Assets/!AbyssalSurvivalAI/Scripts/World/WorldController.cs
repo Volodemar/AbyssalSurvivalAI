@@ -8,7 +8,7 @@ public sealed class WorldController : MonoBehaviour
     [SerializeField] private Transform observer;
 
     private TerrainData runtimeTerrain;
-    private Vector2 seedOffset;
+    public SurveyGrid Survey { get; private set; }
     private float[,] cachedHeights;
     private Vector2 cachedOffset;
     private bool hasCachedHeights;
@@ -35,7 +35,7 @@ public sealed class WorldController : MonoBehaviour
         }
 
         int seed = GameManager.Instance != null ? GameManager.Instance.GameData.Seed : 0;
-        seedOffset = definition.SeedOffset(seed);
+        Survey = new SurveyGrid(definition, seed);
         WorldOffset = GameManager.Instance != null ? GameManager.Instance.GameData.WorldOffset : Vector2.zero;
         runtimeTerrain = Instantiate(terrain.terrainData);
         terrain.terrainData = runtimeTerrain;
@@ -47,7 +47,7 @@ public sealed class WorldController : MonoBehaviour
 
     public float SampleHeight(Vector3 localPosition)
     {
-        return definition.Height(new Vector2(localPosition.x, localPosition.z) + WorldOffset + seedOffset);
+        return Survey.Height(new Vector2(localPosition.x, localPosition.z) + WorldOffset);
     }
 
     public float SampleSurfaceHeight(Vector3 localPosition)
@@ -58,6 +58,7 @@ public sealed class WorldController : MonoBehaviour
     public void GenerateTerrain()
     {
         float startedAt = Time.realtimeSinceStartup;
+        Survey.Prepare(WorldOffset);
         int resolution = definition.HeightmapResolution;
         TerrainData data = terrain.terrainData;
         data.heightmapResolution = resolution;

@@ -43,6 +43,8 @@
 | Ориентиры вылазки, приоритет опасности и маршрута к корпусу | `ARCHITECTURE.md`, `ART.md`, `GAME.md` | `unity-dive-guidance` |
 | Атака акулы, контакт с крылаткой, безопасная зона и реакция на сонар | `ARCHITECTURE.md`, `ART.md`, `GAME.md` | `unity-fish-danger` |
 | Звуковые эффекты приборов, воды и событий вылазки | `ARCHITECTURE.md`, `ART.md`, `GAME.md` | `unity-dive-audio` |
+| Размещение и проверка исследуемых мест и добычи на дне | `GAME.md`, `ARCHITECTURE.md` | `unity-survey-sites` |
+| Бортовая карта глубин, сканирование и метки объектов | `GAME.md`, `ARCHITECTURE.md` | `unity-depth-chart` |
 | Добавление другой механики | `GAME.md`: владельцы систем | Сначала профильный скилл механики |
 | Финализация подхода | `APPROACH.md` | Изменяемый скилл |
 

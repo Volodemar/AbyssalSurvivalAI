@@ -11,6 +11,7 @@ public sealed class ModuleController : MonoBehaviour
     [SerializeField] private ModuleSlot[] slots;
     [SerializeField] private LineRenderer sonarPulse;
 
+    [SerializeField] private DepthChart chart;
     private ModuleSlot current;
     private float scanUntil;
     private float sonarUntil;
@@ -37,7 +38,7 @@ public sealed class ModuleController : MonoBehaviour
             if (slot.IsPurchased)
                 continue;
             float distance = (slot.AimPoint(eye) - eye).sqrMagnitude;
-            if (slot.Definition.Cost > player.Survival.Coins || distance >= score)
+            if (!player.Survival.CanInstall(slot.Definition) || distance >= score)
                 continue;
             nearest = slot;
             score = distance;
@@ -62,6 +63,7 @@ public sealed class ModuleController : MonoBehaviour
             slot.SetPurchased(purchased);
         }
         ApplyEffects();
+        chart.Initialize(player, this);
         scanUntil = 0f;
         sonarUntil = 0f;
         sonarReadyTime = 0f;
@@ -85,7 +87,7 @@ public sealed class ModuleController : MonoBehaviour
 
     public bool PurchaseCurrent()
     {
-        if (player.InputBlocked || current == null || current.IsPurchased || !player.Survival.TrySpendCoins(current.Definition.Cost))
+        if (player.InputBlocked || current == null || current.IsPurchased || !player.Survival.TryInstall(current.Definition))
             return false;
 
         if (GameManager.Instance != null)
@@ -133,7 +135,7 @@ public sealed class ModuleController : MonoBehaviour
                 plants++;
             else if (resource.ResourceType == ResourceType.Fish)
                 fishes++;
-            else
+            else if (resource.ResourceType == ResourceType.Chest)
             {
                 chests++;
                 if (distance < nearestChest)
@@ -144,7 +146,9 @@ public sealed class ModuleController : MonoBehaviour
             }
         }
 
-        scanStatus = "СКАН: РАСТЕНИЯ " + plants + "  РЫБЫ " + fishes + "  СУНДУКИ " + chests;
+        int count = chart.Scan();
+        player.SaveState();
+        scanStatus = "КАРТА   " + count + " целей     /     РАСТЕНИЯ " + plants + "  РЫБЫ " + fishes + "  СУНДУКИ " + chests;
         if (chests > 0)
             scanStatus += "\nБЛИЖАЙШИЙ СУНДУК: " + Mathf.CeilToInt(nearestChest) + " м";
         scanUntil = Time.time + 8f;
@@ -175,7 +179,9 @@ public sealed class ModuleController : MonoBehaviour
 
     private void ApplyEffects()
     {
-        bathyscaphe.SetModuleState(IsPurchased("speed"), IsPurchased("turn"));
+        bathyscaphe.SetModuleState(IsPurchased("speed"), IsPurchased("turn"), IsPurchased("boost"));
+        player.SetAmplifier(IsPurchased("field"));
+        player.Survival.Rebreather = IsPurchased("air");
         bathyscaphe.SetVerticalModule(IsPurchased("vertical"));
         player.Survival.SetNutritionMultiplier(IsPurchased("nutrition") ? 1.5f : 1f);
     }

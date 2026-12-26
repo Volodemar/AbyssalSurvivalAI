@@ -12,6 +12,14 @@ public sealed class SurvivalController : MonoBehaviour
     [SerializeField] private float hungerDrainPerSecond = 0.2f;
 
     private bool isSwimming;
+    public int Health { get; private set; }
+    public float Healing { get; private set; }
+    public float FullSeconds { get; private set; }
+    public int Wood { get; private set; }
+    public int Metal { get; private set; }
+    public int Crystals { get; private set; }
+    public Blueprint Plans { get; private set; }
+    public bool Rebreather { get; set; }
     public bool Ended { get; private set; }
     private float nutritionMultiplier = 1f;
 
@@ -42,6 +50,14 @@ public sealed class SurvivalController : MonoBehaviour
         Hunger = GameManager.Instance != null && GameManager.Instance.GameData.HasPlayerState
             ? Mathf.Clamp(GameManager.Instance.GameData.Hunger, 0f, maximumHunger)
             : maximumHunger;
+        var data = GameManager.Instance?.GameData;
+        Health = data?.Health ?? 3;
+        FullSeconds = data?.Current.fullSeconds ?? 0;
+        Healing = data?.Current.healing ?? 0;
+        Wood = data?.Current.wood ?? 0;
+        Metal = data?.Current.metal ?? 0;
+        Crystals = data?.Current.crystals ?? 0;
+        Plans = (Blueprint)(data?.Current.plans ?? 0);
         Ended = false;
         IsInitialized = true;
     }
@@ -57,10 +73,19 @@ public sealed class SurvivalController : MonoBehaviour
         if (Ended || GameManager.Instance != null && GameManager.Instance.GameData.IsResourceCollected(resourceId))
             return false;
 
-        if (type == ResourceType.Chest)
-            Coins += amount;
-        else
-            Biomass += amount;
+        switch (type)
+        {
+            case ResourceType.Chest: Coins += amount; break;
+            case ResourceType.Wood: Wood += amount; break;
+            case ResourceType.Metal: Metal += amount; break;
+            case ResourceType.Crystal: Crystals += amount; break;
+            case ResourceType.FieldPlan: Plans |= Blueprint.Field; break;
+            case ResourceType.BoostPlan: Plans |= Blueprint.Boost; break;
+            case ResourceType.AirPlan: Plans |= Blueprint.Air; break;
+            case ResourceType.Plant:
+            case ResourceType.Fish: Biomass += amount; break;
+            default: return false;
+        }
         if (GameManager.Instance != null)
             GameManager.Instance.GameData.MarkResourceCollected(resourceId);
         return true;
@@ -69,6 +94,20 @@ public sealed class SurvivalController : MonoBehaviour
     public void SetNutritionMultiplier(float value)
     {
         nutritionMultiplier = Mathf.Max(1f, value);
+    }
+
+    public bool CanInstall(ModuleDefinition item) =>
+        !Ended && (Plans & item.Plan) == item.Plan && Coins >= item.Cost &&
+        Wood >= item.Wood && Metal >= item.Metal && Crystals >= item.Crystals;
+
+    public bool TryInstall(ModuleDefinition item)
+    {
+        if (!CanInstall(item) || !TrySpendCoins(item.Cost))
+            return false;
+        Wood -= item.Wood;
+        Metal -= item.Metal;
+        Crystals -= item.Crystals;
+        return true;
     }
 
     public bool TrySpendCoins(int amount)
@@ -97,6 +136,8 @@ public sealed class SurvivalController : MonoBehaviour
 
         Food--;
         Hunger = Mathf.Min(maximumHunger, Hunger + Serving);
+        if (Hunger >= maximumHunger)
+            FullSeconds = 30f;
         return true;
     }
 
@@ -109,11 +150,24 @@ public sealed class SurvivalController : MonoBehaviour
     {
         if (!IsInitialized || Ended || seconds <= 0f)
             return;
-        Hunger = Mathf.Max(0f, Hunger - hungerDrainPerSecond * seconds);
+        float full = Mathf.Min(FullSeconds, seconds);
+        FullSeconds -= full;
+        if (Health < 3)
+        {
+            Healing += full;
+            while (Healing >= 10f && Health < 3)
+            {
+                Health++;
+                Healing -= 10f;
+            }
+        }
+        if (Health == 3 || FullSeconds <= 0f)
+            Healing = 0f;
+        Hunger = Mathf.Max(0f, Hunger - hungerDrainPerSecond * (seconds - full));
         if (Hunger <= 0f)
             Die("Истощение");
         else if (isSwimming)
-            ConsumeOxygen(oxygenDrainPerSecond * (Boosting ? 2f : 1f) * seconds);
+            ConsumeOxygen(oxygenDrainPerSecond * (Rebreather ? .65f : 1f) * (Boosting ? 2f : 1f) * seconds);
         else
             Oxygen = Mathf.Min(maximumOxygen, Oxygen + maximumOxygen * seconds / refillSeconds);
     }
@@ -127,10 +181,13 @@ public sealed class SurvivalController : MonoBehaviour
             Die("Закончился кислород");
     }
 
-    public void SharkBite()
+    public void Wound(bool poison)
     {
-        if (isSwimming)
-            Die("Нападение акулы");
+        if (!isSwimming || Ended)
+            return;
+        Health--;
+        if (Health <= 0)
+            Die(poison ? "Ядовитые шипы" : "Нападение акулы");
     }
 
     private void Die(string reason)

@@ -44,6 +44,15 @@ public sealed class SwimmerController : MonoBehaviour
         character.enabled = true;
     }
 
+    public void LookAtThreat(Vector3 position)
+    {
+        Vector3 direction = (position - playerCamera.transform.position).normalized;
+        float yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+        pitch = Mathf.Clamp(-Mathf.Asin(direction.y) * Mathf.Rad2Deg, -85f, 85f);
+        transform.rotation = Quaternion.Euler(0, yaw, 0);
+        playerCamera.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
+    }
+
     private void Awake()
     {
         character = GetComponent<CharacterController>();

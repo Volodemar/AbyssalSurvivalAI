@@ -24,7 +24,10 @@ public sealed class PlayerController : MonoBehaviour
     public bool GameOver => survival.Ended;
     public bool Paused { get; private set; }
     public bool InputBlocked => Paused || Time.frameCount == resumeFrame;
-    public float SafeMargin => safeRadius - Vector3.Distance(Hull.position, swimmer.transform.position);
+    public WorldController World => world;
+    public bool Amplified { get; private set; }
+    public float Radius => safeRadius + (Amplified ? 6f : 0f);
+    public float SafeMargin => Radius - Vector3.Distance(Hull.position, swimmer.transform.position);
     public bool Protected => SafeMargin >= 0f;
     public BathyscapheController Vehicle => bathyscaphe;
     private float nextSaveTime;
@@ -39,23 +42,34 @@ public sealed class PlayerController : MonoBehaviour
     public Camera ActiveCamera => IsSwimming ? swimmer.View : cockpitCamera;
     public WorldContentGenerator Content => content;
 
+    public void SetAmplifier(bool value)
+    {
+        Amplified = value;
+        safeField.localScale = Vector3.one * (Radius * 2f);
+    }
+
     public void WarnShark()
     {
         warningUntil = Time.time + 0.4f;
     }
 
-    public bool TryHit(float loss, bool predator)
+    public bool TryHit(float loss, bool predator, Vector3 source = default, bool poison = false)
     {
         if (!InDanger || Time.time < protectedUntil)
             return false;
-        if (predator)
-        {
-            survival.SharkBite();
-            return true;
-        }
         protectedUntil = Time.time + 3f;
-        feedback.Alert("Шипы крылатки   -" + loss + " O2");
-        survival.ConsumeOxygen(loss);
+        if (predator || poison)
+        {
+            if (predator)
+                swimmer.LookAtThreat(source);
+            survival.Wound(poison);
+            feedback.Alert((poison ? "Ядовитые шипы" : "Укус акулы") + $"   /   Здоровье {survival.Health}/3");
+        }
+        else
+        {
+            feedback.Alert("Шипы крылатки   -" + loss + " O2");
+            survival.ConsumeOxygen(loss);
+        }
         SaveState();
         return true;
     }
@@ -155,6 +169,7 @@ public sealed class PlayerController : MonoBehaviour
             return;
 
         GameManager.Instance.GameData.SetPlayerState(IsSwimming, swimmer.transform.position, swimmer.Yaw, swimmer.Pitch, survival.Oxygen);
+        GameManager.Instance.GameData.SetExpedition(survival);
         GameManager.Instance.GameData.SetResources(survival.Coins, survival.Biomass, survival.Food, survival.Hunger);
         GameManager.Instance.SaveService.Save();
         nextSaveTime = Time.time + autosaveInterval;
@@ -174,7 +189,7 @@ public sealed class PlayerController : MonoBehaviour
         swimmer.gameObject.SetActive(swimming);
         survival.SetSwimming(swimming);
         world.SetObserver(swimming ? swimmer.transform : bathyscaphe.transform);
-        safeField.localScale = Vector3.one * (safeRadius * 2f);
+        safeField.localScale = Vector3.one * (Radius * 2f);
         safeField.gameObject.SetActive(swimming);
         DivePointer.SetMode(swimming, Paused);
         if (!swimming)

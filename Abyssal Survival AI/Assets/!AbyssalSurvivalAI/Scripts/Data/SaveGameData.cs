@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 using System.Collections.Generic;
 
 [Serializable]
@@ -28,6 +29,14 @@ public sealed class SaveGameData
     public float swimmerYaw;
     public float swimmerPitch;
     public float oxygen = 100f;
+    public int health;
+    public float fullSeconds;
+    public float healing;
+    public int wood;
+    public int metal;
+    public int crystals;
+    public int plans;
+    public List<Vector2Int> discoveries = new();
     public int coins;
     public int biomass;
     public int food;

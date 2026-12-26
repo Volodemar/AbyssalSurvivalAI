@@ -173,9 +173,9 @@ public sealed class BathyscapheController : MonoBehaviour
         Stop();
     }
 
-    public void SetModuleState(bool hasSpeedModule, bool hasTurnModule)
+    public void SetModuleState(bool hasSpeedModule, bool hasTurnModule, bool boost)
     {
-        acceleration = baseAcceleration * (hasSpeedModule ? 1.5f : 1f);
+        acceleration = baseAcceleration * (hasSpeedModule ? 1.5f : 1f) * (boost ? 1.25f : 1f);
         maximumSpeed = baseMaximumSpeed * (hasSpeedModule ? 1.5f : 1f);
         turnAcceleration = baseTurnAcceleration * (hasTurnModule ? 1.5f : 1f);
         maximumTurnSpeed = baseMaximumTurnSpeed * (hasTurnModule ? 1.5f : 1f);

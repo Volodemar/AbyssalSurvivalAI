@@ -12,7 +12,7 @@
 | Конец игры | SurvivalController и атака → PlayerController → SaveService и UIWindowPause | Финал необратим для текущего рейса. Закрыть покупку, отпустить захваты, блокировать позднюю запись старых объектов. Новая игра сбрасывает состояние |
 | Приборы | CockpitController → показания в InstrumentBank | Только отображение значений SurvivalController, переходящий в воду HUD остаётся на UIWindowGame |
 | Мир | WorldDefinition → WorldController → Recentered → WorldContentGenerator, корпус, игрок | Геометрия и высоты обновляются до выборки новых ячеек. Смещение применяется каждому корню один раз |
-| Вид рыбы | FishDefinition → WorldContentDefinition → WorldContentGenerator → FishController | Движение и атака принадлежат рыбе. Получатель удара проверяет безопасность, списание воздуха выполняет SurvivalController |
+| Вид рыбы | FishDefinition → WorldContentDefinition → WorldContentGenerator → FishController | Движение и атака принадлежат рыбе. Получатель удара проверяет безопасность, списание воздуха у крылатки и здоровья у акулы выполняет SurvivalController |
 | Добыча | InteractionController → ResourceCollectible, SurvivalController → PlayerController.SaveState | ID и награда в одном сохранении. ChestController отвечает за петлю крышки, без экономики |
 | Оборудование | ModuleDefinition → ModuleSlot → ModuleController ↔ UIWindowModule | Списание один раз через SurvivalController, эффекты вычисляются от базы. Слот хранит ссылку на вложенный префаб |
 | Окно | UIManager → UIWindow → ссылки префаба | UIWindowGame содержит SwimmerHUD. Маркер читает позиции мира, никогда не выдаёт ресурс |
@@ -45,6 +45,8 @@
 | Pantry → Satiety | Уровень сытости рядом с пиктограммой. Вода имеет собственный HUD |
 | Purse → Coins, GoldLoad | Число монет и заполнение до 90 монет. Отдельный ID добычи не требуется |
 | AirDock → AirCylinder, AirNeedle, Air, Charge | Заправка и состояние съёмного баллона. Продолжительность задаёт SurvivalController в Game |
+| Medic → Health | Здоровье, при лечении — секунды до следующей ячейки |
+| Chart → Depth, Data | Квадрат глубин, метки, пеленг на выбранную точку и материалы. Читает абсолютные координаты, направление взгляда и данные ModuleController |
 | Cruise, Higher, Lower | Общий ход и автомат высоты. Число устройств проверяют AbyssalBuild и AbyssalChecks |
 | Viewport | Оболочка носа с прозрачным материалом. Рёбра и герметичная кормовая перегородка принадлежат CabinStatic |
 
@@ -71,3 +73,9 @@
 | Окно видно, но оно не реагирует | EventSystem сцены, CanvasGroup, GraphicRaycaster, подписки в OnEnable и OnDisable |
 | После переноса появляется провал | Высоту проверять после GenerateTerrain, относительную координату сверять вместе с WorldOffset |
 | В клоне отсутствует модель | Проверить FBX, его .meta и сериализованный subasset по имени Mesh. Не генерировать новый GUID наугад |
+
+## Разведка и здоровье
+
+В Game до GenerateTerrain владелец WorldController создаёт SurveyGrid из seed. Одинаковая абсолютная адресация нужна за границей активных 1600 м. После применения высот WorldContentGenerator размещает SurveySite из WorldContentDefinition и резервирует проходы. При переносе двигает корни один раз. Внутренние награды получают постоянные ID. Источник геометрии и облегчённых стен лежит в Blender/World. Проверять все варианты по профилю unity-survey-sites. Ячейки по 200 м, варианты перемешаны на блоке 4 × 4, точка с отступом от краёв не менее 50 м. Площадка опирается на шум в центре, радиус 19 м с переходом до 39 м. При приближении до 205 м по осям появляются префабы, после 220 м они освобождаются. Карта работает и за пределами этого окна. В радиусе 32 м вокруг руин хищник отводится наружу.
+
+На Bathyscaphe устройство DepthChart читает координаты корпуса и рельеф. ModuleController после инициализации передаёт ему данные разведки и обновляет их по Scan. Проверять раскрытие, курс и сохранение по unity-depth-chart. В SaveGameData хранится список абсолютных ячеек discoveries. Внутри общего участка их позиции и номера при переносе не меняются. Loot у SurveySite связывает имена дочерних объектов с идентификатором Site:x:z:имя. Обновлять через AbyssalSites.Refresh. Порядок SiteKind и значения флагов Blueprint являются частью формата сохранения. Внешние слоты используют ModuleDefinition, из окна UIWindowModule данные идут только через ModuleController. Владельцем запасов, схем, здоровья и лечения остаётся SurvivalController. PlayerController проверяет право нанесения урона и передаёт направление атаки SwimmerController. В UIWindowGame показания обновляет SwimmerHUD. Для старого сохранения v1 без расширения принять три ячейки, пустой груз, отсутствие схем и разведки. Проверить гибель на третьем ударе и продолжение после второго.

@@ -15,6 +15,7 @@ public sealed class CockpitController : MonoBehaviour
     [SerializeField] private TMP_Text oxygenGauge;
     [SerializeField] private TMP_Text oxygenState;
     [SerializeField] private Transform oxygenNeedle;
+    [SerializeField] private TMP_Text health;
     [SerializeField] private TMP_Text satiety;
     [SerializeField] private TMP_Text provisions;
     [SerializeField] private TMP_Text galleyHunger;
@@ -46,6 +47,7 @@ public sealed class CockpitController : MonoBehaviour
     private float nextReading;
 
     public Vector2 Pointer => Vector2.Scale(aim + Vector2.one, new Vector2(Screen.width, Screen.height)) * .5f;
+    public bool ReadingChart => cameraYaw > 40f && cameraPitch > 8f;
     public bool Engaged => captured != null;
 
     public string Hint { get; private set; }
@@ -172,6 +174,9 @@ public sealed class CockpitController : MonoBehaviour
         oxygenNeedle.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(132f, -132f, air));
         oxygenGauge.SetText("O2   {0}%", Mathf.Floor(air * 100f));
         oxygenState.text = air >= 1f ? "ГОТОВ" : "ЗАПРАВКА";
+        health.SetText(life.FullSeconds > 0 && life.Health < 3 ? "+{0}   {1}с" : "+{0} / 3",
+                       life.Health, Mathf.Ceil(10 - life.Healing));
+        health.color = life.Health == 1 ? new Color(1f, .4f, .3f) : new Color(.46f, 1f, .86f);
         satiety.SetText("{0}%", Mathf.Ceil(life.Hunger));
         galleyHunger.SetText("{0}%", Mathf.Ceil(life.Hunger));
         provisions.SetText("x{0}", life.Food);
@@ -228,7 +233,7 @@ public sealed class CockpitController : MonoBehaviour
             Eat => life.CanEat ? $"Поесть    /    +{life.Serving:0.#} сытости" : life.Food == 0 ? "Сначала приготовьте еду" : "Вы сыты",
             Ascend => "Удерживайте для подъёма",
             Descend => "Удерживайте для спуска",
-            Scan => "Сканирование    /    Радиус 100 м",
+            Scan => "Карта 1 км    /    Добыча 100 м",
             Sonar => modules.SonarReady ? "Отпугнуть акул    /    Радиус 60 м" : $"Зарядка сонара    {Mathf.CeilToInt(modules.Cooldown)} с",
             _ => ""
         };

@@ -4,6 +4,7 @@ public sealed class FishController : MonoBehaviour
 {
     [SerializeField] private Animator animator;
 
+    public const float Detection = 20f;
     private FishDefinition species;
     private WorldController world;
     private PlayerController player;
@@ -64,16 +65,17 @@ public sealed class FishController : MonoBehaviour
         Vector3 target = player.Swimmer.transform.position;
         Vector3 delta = target - position;
         float distance = delta.magnitude;
-        bool nearby = species.ContactOxygenLoss > 0f && !IsScared && !retreat &&
-                      player.InDanger && (IsPredator ? player.Content.Hunter == this && distance < 65f : distance < 1.15f);
+        bool nearby = (IsPredator || species.ContactOxygenLoss > 0f) && !IsScared && !retreat &&
+                      player.InDanger && (IsPredator ? player.Content.Hunter == this && distance < Detection &&
+                      !world.Survey.Sanctuary(new Vector2(target.x, target.z) + world.WorldOffset, out _) : distance < 1.15f);
         bool clear = nearby && (!Physics.Raycast(position, delta.normalized, out var hit, distance, ~0,
                                                  QueryTriggerInteraction.Ignore) || hit.transform == player.Swimmer.transform);
         bool hunting = nearby && IsPredator;
-        if (hunting && distance < 42f)
+        if (hunting)
             player.WarnShark();
-        if (clear && distance < (IsPredator ? 2.45f : 1.15f) && player.TryHit(species.ContactOxygenLoss, IsPredator))
+        if (clear && distance < (IsPredator ? 2.45f : 1.15f) && player.TryHit(species.ContactOxygenLoss, IsPredator, position))
         {
-            retreatUntil = Time.time + 4f;
+            retreatUntil = Time.time + (IsPredator ? 2.4f : 4f);
             retreat = true;
             hunting = false;
             scareCenter = target;
@@ -103,6 +105,13 @@ public sealed class FishController : MonoBehaviour
             direction = new Vector3(-Mathf.Sin(angle) * radius, Mathf.Cos(vertical) * 1.022f, Mathf.Cos(angle) * radius);
         }
 
+        if (IsPredator && world.Survey.Sanctuary(new Vector2(position.x, position.z) + world.WorldOffset, out var fromCenter))
+        {
+            Vector2 push = (fromCenter.sqrMagnitude > 0 ? fromCenter.normalized : Vector2.up) * 32.2f - fromCenter;
+            direction = new Vector3(push.x, 0, push.y);
+            position += direction;
+            anchor = position - orbit;
+        }
         float floor = world.SampleSurfaceHeight(position) + (IsPredator ? 2f : 1f);
         position.y = Mathf.Clamp(position.y, floor, -2f);
         if (player.Vehicle.IsInitialized)

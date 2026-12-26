@@ -27,11 +27,17 @@ public sealed class UIWindowModule : UIWindow
     public void Show(ModuleDefinition definition, SurvivalController life, bool purchased)
     {
         survival = life;
-        bool canAfford = life.Coins >= definition.Cost;
+        bool canAfford = life.CanInstall(definition);
         closeButton.interactable = true;
         titleText.text = definition.DisplayName;
         descriptionText.text = definition.Description;
         costText.text = purchased ? "УСТАНОВЛЕНО" : definition.Cost + " монет" + (canAfford ? "" : "   /   Недостаточно монет");
+        if (!purchased && definition.Plan != Blueprint.None)
+        {
+            string plan = (life.Plans & definition.Plan) != 0 ? "Схема получена" : "Нужна схема • " + definition.Source;
+            descriptionText.text = definition.Description + "\n" + plan;
+            costText.text = $"Дерево {life.Wood}/{definition.Wood}   Металл {life.Metal}/{definition.Metal}   Крист. {life.Crystals}/{definition.Crystals}";
+        }
         buyButton.interactable = canAfford && !purchased;
         buyText.text = purchased ? "Установлено" : "Установить";
     }

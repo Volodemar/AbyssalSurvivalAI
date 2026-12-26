@@ -61,7 +61,7 @@ public static class AbyssalBuild
                     Require(controls.Length == 12 && controls.All(c => c.GetComponent<Collider>().isTrigger),
                             "Проверьте рукоять и регулятор.");
                     var slots = components.OfType<ModuleSlot>().ToArray();
-                    Require(slots.Length == 6 && slots.All(s => s.Definition && s.Definition.Prefab) &&
+                    Require(slots.Length == 9 && slots.All(s => s.Definition && s.Definition.Prefab) &&
                                 slots.Select(s => s.Definition.Id).Distinct().Count() == slots.Length,
                             "Проверьте слоты модулей.");
                 }
@@ -74,6 +74,9 @@ public static class AbyssalBuild
 
         var world =
             AssetDatabase.LoadAssetAtPath<WorldContentDefinition>(Root + "Settings/WorldContentDefinition.asset");
+        Require(world.Sites.Length == Enum.GetValues(typeof(SiteKind)).Length &&
+                world.Sites.All(t => t && t.GetComponent<MeshCollider>().sharedMesh && t.GetComponent<Renderer>().sharedMaterial),
+                "Проверьте места для исследования.");
         Require(world.ChestPrefab && world.PlantPrefabs.All(p => p) && world.ReefPrefabs.Length > 0 &&
                     world.ReefPrefabs.All(p => p && p.GetComponentInChildren<BoxCollider>()) &&
                     world.Gardens.Length > 0 && world.Gardens.All(p => p && p.GetComponent<ReefSchool>()),

@@ -53,6 +53,7 @@ def bezel(x,z,r,y):
     g.tube((x,y+.041,z),(x,y+.062,z),r*.093,edge,n=16)
 
 for s in [-1,1]:
+    start=len(g.vertices)
     x=s*1.48
     panel(x,0,1.34,.425,-1.24,dark)
     panel(s*1.16,0,.618,.363,-1.207)
@@ -70,6 +71,10 @@ for s in [-1,1]:
             lamp(u,v,-1.169,lights[(i+j)%5] if (i+j)%3 else dark,.043,.012)
     for i in range(6):
         slab(2.03*s,.105-i*.041,.12,.02,-1.23,.024,black)
+    if s<0:
+        for i in range(start,len(g.vertices)):
+            x,y,z=g.vertices[i]
+            g.vertices[i]=(x,y,z*.761+.053)
     panel(s*1.382,.778,.897,.127,-1.705)
     for j in range(12):
         lamp(s*(1.024+.065*j),.778,-1.699,lights[j%4] if j%5==0 else black,.037,.036)
@@ -231,6 +236,24 @@ for s in (-1,1):
         slab(-.213,-.36+.2*k,.406,.043,-.004,.088,steel)
     g.box((s*.34,-.13,0),(.132,.216,.96),black,.014)
 g.object("AirDock")
+g=Geometry()
+panel(0,0,1.52,1.06,0,dark)
+panel(.192,0,1.031,1.029,.025)
+slab(.192,0,.943,.943,.027,.039,black,.012)
+slab(-.512,0,.38,.971,.026,.057,black,.009)
+for i,c in enumerate(["FFAD3A","57FFAA","FF725E","DD90F5"]):
+    lamp(-.385,.178-i*.096,.055,c,.032,.041)
+for i in range(9):
+    slab(-.516+(i-4)*.036,-.311,.018,.062,.054,.013,steel)
+slab(-.516,.25,.345,.008,.056,.013,steel)
+slab(-.516,-.203,.345,.008,.056,.013,steel)
+for s in [-1,1]:
+    g.box((s*.56,-.119,0),(.148,.147,.669),steel,.026)
+g.object("ChartCase")
+g=Geometry()
+panel(0,0,.514,.194,.026,dark)
+slab(0,0,.452,.149,.032,.015,black)
+g.object("Medic")
 g=Geometry()
 x=-.211
 g.tube((x,.173,-.392),(x,.173,.221),.148,"D0D9C6",n=32)

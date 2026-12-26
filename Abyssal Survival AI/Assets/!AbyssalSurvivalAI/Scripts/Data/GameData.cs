@@ -20,6 +20,19 @@ public sealed class GameData
     public float SwimmerYaw => Current.swimmerYaw;
     public float SwimmerPitch => Current.swimmerPitch;
     public float Oxygen => Current.oxygen;
+    public int Health => Current.health > 0 ? Mathf.Min(Current.health, 3) : 3;
+
+    public void SetExpedition(SurvivalController life)
+    {
+        Current.health = life.Health;
+        Current.fullSeconds = life.FullSeconds;
+        Current.healing = life.Healing;
+        Current.wood = life.Wood;
+        Current.metal = life.Metal;
+        Current.crystals = life.Crystals;
+        Current.plans = (int)life.Plans;
+    }
+
     public int Coins => Current.coins;
     public int Biomass => Current.biomass;
     public int Food => Current.food;
@@ -114,6 +127,7 @@ public sealed class GameData
                 loaded.collectedResources = new List<string>();
             if (loaded.purchasedModules == null)
                 loaded.purchasedModules = new List<string>();
+            loaded.discoveries ??= new List<Vector2Int>();
             Current = loaded;
             return true;
         }

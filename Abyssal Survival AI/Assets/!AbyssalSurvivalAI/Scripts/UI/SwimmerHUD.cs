@@ -12,6 +12,8 @@ public sealed class SwimmerHUD : MonoBehaviour
     [SerializeField] private TMP_Text depth;
     [SerializeField] private TMP_Text telemetry;
     [SerializeField] private TMP_Text cargo;
+    [SerializeField] private TMP_Text materials;
+    [SerializeField] private Image[] hearts;
     [SerializeField] private TMP_Text oxygenText;
     [SerializeField] private Image oxygen;
     [SerializeField] private Image hunger;
@@ -68,6 +70,9 @@ public sealed class SwimmerHUD : MonoBehaviour
             depth.SetText("{0} м", Mathf.Round(-player.ActiveCamera.transform.position.y));
             oxygenText.SetText("O2   {0}%", Mathf.Ceil(life.Oxygen));
             hungerText.SetText("СЫТОСТЬ   {0}%", Mathf.Ceil(life.Hunger));
+            for (int i = 0; i < hearts.Length; i++)
+                hearts[i].color = i < life.Health ? life.Health == 1 ? danger : safe : new Color(.19f,.32f,.38f);
+            materials.SetText("Дерево {0}    Металл {1}    Кристаллы {2}", life.Wood, life.Metal, life.Crystals);
             cargo.SetText("<color=#FFBF67>{0}</color> монет     <color=#75F5D9>{1}</color> биомассы     {2} еды", life.Coins, life.Biomass, life.Food);
             if (swimming)
                 telemetry.SetText("До корпуса   {0} м", Mathf.Ceil(player.DistanceToBathyscaphe));
@@ -86,7 +91,9 @@ public sealed class SwimmerHUD : MonoBehaviour
             player.CanReturn ? "[TAB]   В кабину" : life.Boosting ? "Ускорение   /   O2 ×2" :
             "[SHIFT]   Ускориться";
 
-        string tip = swimming ? "WASD   Плыть      Пробел / Ctrl   Глубина" : "Кухня слева     Баллон справа     ПКМ   Центр";
+        string tip = swimming ? "WASD   Плыть      Пробел / Ctrl   Глубина" : "Кухня слева    Карта справа    ПКМ   Центр";
+        if (swimming && player.Content.LightOn)
+            tip = "Фонарь включён    /    E   Поднять добычу";
         if (swimming && player.Content.StarterChest && !player.Content.StarterChest.IsCollected &&
             Vector3.Distance(player.Content.StarterChest.transform.position, player.Swimmer.transform.position) < 16f)
             tip = "[W]   К сундуку      [E]   Открыть вблизи";
@@ -106,7 +113,7 @@ public sealed class SwimmerHUD : MonoBehaviour
                 notice = life.Oxygen <= 22f ? "Мало кислорода   /   К батискафу" : "Голод   /   Вернитесь к пищевому блоку";
             else if (player.SharkNearby)
                 notice = "Акула!   /   Срочно в поле защиты";
-            else if (!swimming && modules.ScanActive)
+            else if (!swimming && !cockpit.ReadingChart && modules.ScanActive)
                 notice = modules.ScanStatus;
             else if (!swimming && modules.SonarActive)
                 notice = modules.SonarStatus;
@@ -119,7 +126,7 @@ public sealed class SwimmerHUD : MonoBehaviour
 
     private void Guide(bool swimming, bool hovering, bool urgent)
     {
-        if (hovering || !swimming && !modules.ScanActive)
+        if (hovering || !swimming && (!modules.ScanActive || cockpit.ReadingChart))
         {
             marker.gameObject.SetActive(false);
             return;
@@ -177,6 +184,8 @@ public sealed class SwimmerHUD : MonoBehaviour
             offset.y = Mathf.Clamp(offset.y + 115f, -limit.y, limit.y);
         if (message.transform.parent.gameObject.activeSelf && Mathf.Abs(offset.x) < 550f)
             offset.y = Mathf.Min(offset.y, bounds.height * 0.5f - 332f);
+        if (swimming && offset.x > bounds.width * .5f - 705f)
+            offset.y = Mathf.Min(offset.y, bounds.height * .5f - 318f);
         marker.anchoredPosition = offset;
         pointer.localRotation = Quaternion.Euler(0, 0, edge ? Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg - 90f : 180f);
         bearing.color = color;

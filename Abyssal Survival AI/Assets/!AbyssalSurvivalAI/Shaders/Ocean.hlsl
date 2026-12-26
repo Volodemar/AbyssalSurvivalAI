@@ -27,6 +27,8 @@ half3 Water(float3 d)
     return col;
 }
 
+float _DiveLamp;
+
 half3 Submerge(half3 color, float3 p)
 {
     float3 v = p - _WorldSpaceCameraPos;
@@ -38,6 +40,13 @@ half3 Submerge(half3 color, float3 p)
     float2 w=p.xz*.251327412 + p.y*float2(.19,.11);
     float pool=.5+.5*sin(w.x+sin(2*w.y)+sin(.37*_Time.y+w.x*3)*.26);
     color *= lerp(.75,1.17,pool);
+    if (_DiveLamp > .5)
+    {
+        float focus = dot(dir, -UNITY_MATRIX_V[2].xyz);
+        float beam = smoothstep(.815,.956,focus) * saturate(1.0-dist/19.0);
+        color *= .24 + half3(2.4,2.1,1.58)*beam;
+        color += half3(.073,.092,.075)*beam*beam;
+    }
     return lerp(color,Water(dir),haze);
 }
 
