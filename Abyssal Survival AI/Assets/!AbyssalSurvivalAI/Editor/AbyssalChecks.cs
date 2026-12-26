@@ -223,6 +223,9 @@ public static class AbyssalChecks
         var pilot = hull.GetComponentsInChildren<Transform>(true).Single(t => t.name == "PlayerModel");
         var helmet = hull.GetComponentsInChildren<Transform>(true).Single(t => t.name == "PlayerHelmet");
         var cylinder = hull.transform.Find("InstrumentBank/AirDock/AirCylinder");
+        var suit = Many<CockpitControl>().Single(c => c.ControlType == CockpitControlType.DiveSuit);
+        Check(suit.isActiveAndEnabled && suit.HitArea.isTrigger && suit.transform.position.z < cylinder.position.z,
+              "подвеска справа за кислородом");
         var pause = One<UIWindowPause>();
         player.Pause();
         Check(pilot.gameObject.activeSelf && helmet.gameObject.layer == 2 && cylinder.gameObject.activeSelf,
@@ -266,12 +269,15 @@ public static class AbyssalChecks
         Check(restored.TryLoad(save.ToJson()) && restored.IsResourceCollected("Chest:starter:0") &&
                   restored.IsModulePurchased("speed"),
               "JSON v1");
-        player.ExitBathyscaphe();
+        Call(cockpit, "Activate", suit);
+        Check(!suit.gameObject.activeSelf && suit.transform.parent.Find("SuitRack").gameObject.activeSelf,
+              "при выходе снят костюм, оставлена стойка");
         Check(!pilot.gameObject.activeSelf && !helmet.gameObject.activeSelf && !cylinder.gameObject.activeSelf,
               "пустое кресло и док из воды");
-        Check(player.IsSwimming && player.CanReturn && world.Observer == player.Swimmer.transform &&
+        Check(player.IsSwimming && player.WithinReach && !player.CanReturn && world.Observer == player.Swimmer.transform &&
                   Many<AudioListener>().Count(x => x.isActiveAndEnabled) == 1,
               "выход");
+        CheckSharkTags();
         var survival = player.Survival;
         float o2 = survival.Oxygen;
         survival.Boosting = true;
@@ -458,8 +464,85 @@ public static class AbyssalChecks
               "три схемы и однократное списание сырья");
         Check(hull.MaximumSpeed == 6 && hull.MaximumTurnSpeed == 45 && player.Survival.NutritionMultiplier == 1.5f,
               "эффекты");
-        player.Swimmer.RestoreState(hull.transform.position + hull.transform.forward * 6f, 0, 0);
+        CheckBoarding();
+        player.Swimmer.RestoreState(hull.transform.position + hull.transform.forward * 6f, hull.Yaw + 180f, 0);
         Check(player.TryReturnToCockpit(), "возврат у носа");
+        Check(Many<CockpitControl>().Single(c => c.ControlType == CockpitControlType.DiveSuit).isActiveAndEnabled,
+              "скафандр вернулся на крепление");
+    }
+
+    static void CheckBoarding()
+    {
+        var swimmer = player.Swimmer;
+        var origin = hull.transform.position;
+        foreach (var direction in new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back })
+        {
+            float reach = direction.z == 0 ? 3.8f : 6f;
+            Vector3 position = origin + direction * reach;
+            float yaw = Mathf.Atan2(-direction.x, -direction.z) * Mathf.Rad2Deg;
+            swimmer.RestoreState(position, yaw + 180f, 0);
+            Physics.SyncTransforms();
+            Check(player.WithinReach && !player.TryReturnToCockpit(), "нет входа спиной к корпусу " + direction);
+            swimmer.RestoreState(position, yaw, 0);
+            Physics.SyncTransforms();
+            Check(player.CanReturn, "посадка по прицелу " + direction);
+        }
+        swimmer.RestoreState(origin + Vector3.right * 8, -90f, 0);
+        Physics.SyncTransforms();
+        Check(!player.CanReturn, "не сесть по направлению дальше 5 м");
+        swimmer.RestoreState(origin + Vector3.right * 5, -90f, 0);
+        var screen = new GameObject("BoardingBarrier").AddComponent<BoxCollider>();
+        screen.transform.position = origin + Vector3.right * 3.7f;
+        screen.size = new Vector3(.3f, 4f, 2f);
+        Physics.SyncTransforms();
+        Check(!player.CanReturn && player.WithinReach, "вход закрыт преградой");
+        Object.DestroyImmediate(screen.gameObject);
+        Physics.SyncTransforms();
+        Check(player.CanReturn, "проход к борту открыт");
+    }
+
+    static void CheckSharkTags()
+    {
+        var hud = One<SwimmerHUD>();
+        var sharks = Many<FishController>().Where(x => x.IsPredator && x.isActiveAndEnabled).ToArray();
+        var original = sharks.Select(x => x.transform.position).ToArray();
+        var origin = player.Swimmer.transform.position;
+        var eye = player.ActiveCamera.transform;
+        var tags = hud.GetComponentsInChildren<RectTransform>(true).Where(t => t.name.StartsWith("Shark")).ToArray();
+        Check(tags.Length == 10 && sharks.Length >= 3, "запас меток акул");
+        try
+        {
+            foreach (var fish in sharks)
+                fish.transform.position = origin + Vector3.right * 40;
+            Call(hud, "ShowSharks", true);
+            Check(tags.All(t => !t.gameObject.activeSelf), "дальние акулы без меток");
+            sharks[0].transform.position = eye.position + eye.forward * 10;
+            sharks[1].transform.position = eye.position + eye.forward * 12;
+            sharks[2].transform.position = eye.position - eye.forward * 15 + eye.right * 2;
+            Call(hud, "ShowSharks", true);
+            var active = tags.Where(t => t.gameObject.activeSelf).ToArray();
+            Check(active.Length == 3, "показаны три ближайшие акулы");
+            Check(active.All(t => t.GetComponentInChildren<TMPro.TMP_Text>(true).text.Contains("АКУЛА")),
+                  "каждая опасность подписана");
+            Check(active.All(t => active.All(other => other == t ||
+                  Mathf.Abs(other.anchoredPosition.y - t.anchoredPosition.y) >= 49f ||
+                  Mathf.Abs(other.anchoredPosition.x - t.anchoredPosition.x) >= 219f)),
+                  "метки не перекрывают друг друга");
+            Check(active.Any(t => t.anchoredPosition.x > 300f), "направление акулы за правым плечом");
+            sharks[1].gameObject.SetActive(false);
+            Call(hud, "ShowSharks", true);
+            Check(tags.Count(t => t.gameObject.activeSelf) == 2, "неактивная акула пропала");
+            Call(hud, "ShowSharks", false);
+            Check(tags.All(t => !t.gameObject.activeSelf), "скрытие меток вне плавания");
+        }
+        finally
+        {
+            for (int i = 0; i < sharks.Length; i++)
+            {
+                sharks[i].transform.position = original[i];
+                sharks[i].gameObject.SetActive(true);
+            }
+        }
     }
 
     static void CheckChartView(Transform bank)
@@ -559,7 +642,10 @@ public static class AbyssalChecks
         foreach (var c in Many<CockpitControl>().OrderBy(c => c.ControlType))
         {
             bool kitchen = c.ControlType is CockpitControlType.Cook or CockpitControlType.Eat;
-            if (kitchen)
+            bool suit = c.ControlType == CockpitControlType.DiveSuit;
+            if (suit)
+                camera.transform.localRotation = Quaternion.Euler(24f, 115f, 0);
+            else if (kitchen)
                 camera.transform.localRotation = Quaternion.Euler(32f, -70f, 0);
             else
                 cockpit.ResetView();
@@ -568,6 +654,13 @@ public static class AbyssalChecks
             Check(c == hit && screen.z > 0 && screen.x > 0 && screen.x < Screen.width && screen.y > 0 &&
                       screen.y < Screen.height,
                   c.name + "->" + hit + " " + screen + " размер " + c.HitArea.bounds.size);
+            if (suit)
+            {
+                var projection = camera.ScreenToViewportPoint(screen);
+                Check(Mathf.Abs(projection.x - .5f) <= .175f && Mathf.Abs(projection.y - .5f) <= .175f,
+                      "доступ скафандра при предельном повороте " + projection);
+                continue;
+            }
             if (kitchen)
             {
                 var point = camera.ScreenToViewportPoint(screen);
@@ -667,7 +760,7 @@ public static class AbyssalChecks
               Vector3.Dot(eye.forward, (source - eye.position).normalized) > .999f && !player.TryHit(18, true, source),
               "укус разворачивает на акулу и не повторяется за кадр");
         hunter.ApplyScare(hunter.transform.position, 2f, 20f);
-        player.Swimmer.RestoreState(hull.transform.position + hull.transform.right * 3.4f, 0, 0);
+        player.Swimmer.RestoreState(hull.transform.position + hull.transform.right * 3.4f, hull.Yaw - 90f, 0);
         Check(player.TryReturnToCockpit(), "возврат перед переносом");
         started = Time.time;
     }

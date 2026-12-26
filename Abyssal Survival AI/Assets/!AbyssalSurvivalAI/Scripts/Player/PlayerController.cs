@@ -95,7 +95,8 @@ public sealed class PlayerController : MonoBehaviour
     public SurvivalController Survival => survival;
     public SwimmerController Swimmer => swimmer;
     public float DistanceToBathyscaphe => bathyscaphe.DistanceToHull(swimmer.transform.position);
-    public bool CanReturn => IsSwimming && DistanceToBathyscaphe <= returnDistance;
+    public bool WithinReach => IsSwimming && DistanceToBathyscaphe <= returnDistance;
+    public bool CanReturn => WithinReach && !Shopping && !Paused && bathyscaphe.InSight(swimmer.View.transform);
 
     public void Initialize()
     {
@@ -156,7 +157,7 @@ public sealed class PlayerController : MonoBehaviour
 
     public bool TryReturnToCockpit()
     {
-        if (!CanReturn || Shopping || Paused)
+        if (!CanReturn)
             return false;
 
         ReturnToCockpit();
@@ -237,13 +238,9 @@ public sealed class PlayerController : MonoBehaviour
             return;
         }
 
-        if (!Shopping && Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
-        {
-            if (IsSwimming)
-                TryReturnToCockpit();
-            else
-                ExitBathyscaphe();
-        }
+        if (IsSwimming && !Shopping && Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame &&
+            !TryReturnToCockpit())
+            feedback.Alert(WithinReach ? "Наведите прицел на батискаф" : "Подплывите к корпусу на 5 м");
 
         if (Time.time >= nextSaveTime)
             SaveState();

@@ -104,6 +104,12 @@ public sealed class BathyscapheController : MonoBehaviour
         return transform.TransformPoint(p);
     }
 
+    public bool InSight(Transform eye)
+    {
+        return Physics.Raycast(eye.position, eye.forward, out var hit, 20f, ~0, QueryTriggerInteraction.Ignore) &&
+               hit.rigidbody == body;
+    }
+
     public float DistanceToHull(Vector3 point)
     {
         return Vector3.Distance(point, hull.ClosestPoint(point));

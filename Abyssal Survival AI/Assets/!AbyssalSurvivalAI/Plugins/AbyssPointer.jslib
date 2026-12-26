@@ -120,13 +120,7 @@ mergeInto(LibraryManager.library, {
           state.sync();
           state.startRelock("manualRelock");
         }
-        if (e.code === "Tab") {
-          e.preventDefault();
-          if (state.mode === 1) {
-            state.fromTab = true;
-            state.request();
-          }
-        }
+        if (e.code === "Tab") e.preventDefault();
         if (e.code === "Escape") state.pause = true;
       }, true);
       window.addEventListener("pointerdown", function(e) {
@@ -201,7 +195,7 @@ mergeInto(LibraryManager.library, {
       window.addEventListener("auxclick", keepFocus, true);
       window.addEventListener("contextmenu", keepFocus, true);
       var leave = function(e) {
-        if (!state.mode || state.fromTab || state.pause) return;
+        if (!state.mode || state.pause) return;
         if (state.sync()) {
           if (state.lockX === null) return;
           var rect = canvas.getBoundingClientRect();
@@ -307,7 +301,6 @@ mergeInto(LibraryManager.library, {
         state.y += y;
       });
       var suspend = function() {
-        state.fromTab = false;
         state.clear();
         if (state.mode !== 0) state.pause = true;
       };
@@ -318,6 +311,7 @@ mergeInto(LibraryManager.library, {
     }
     if (state.pointer !== null && canvas.hasPointerCapture(state.pointer))
       canvas.releasePointerCapture(state.pointer);
+    var suitClick = state.mode === 1 && mode === 2 && state.clickButton === 0;
     state.mode = mode;
     if (mode === 0) state.finishRelock(false);
     if (mode === 0 || !state.locked) state.resetTracking();
@@ -329,8 +323,8 @@ mergeInto(LibraryManager.library, {
     if (mode === 0) {
       state.pending = false;
       if (document.pointerLockElement === canvas) document.exitPointerLock();
-    } else if (!state.fromTab) state.request();
-    state.fromTab = false;
+    } else if (suitClick) state.clickButton = 0;
+    else state.request();
   },
   AbyssInput: function(axis) {
     var state = Module.abyssPointer;

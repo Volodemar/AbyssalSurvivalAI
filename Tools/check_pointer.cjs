@@ -361,4 +361,13 @@ for (const mode of [1, 2]) {
   }
 }
 
+beginLock(1)
+key("Tab", {preventDefault() {}})
+assert.equal(requests, 0)
+mouse("pointerdown")
+api.AbyssMode(2)
+mouse("pointerup")
+mouse("click")
+completeRelock()
+
 console.log("Обработчик мыши проверен в режимах рубки и пловца.")

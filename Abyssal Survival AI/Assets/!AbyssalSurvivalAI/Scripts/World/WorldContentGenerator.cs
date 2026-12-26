@@ -152,6 +152,38 @@ public sealed class WorldContentGenerator : MonoBehaviour
         SelectHunter(patrols.Values, observer, ref nearest);
     }
 
+    public int NearbySharks(Vector3 origin, float range, FishController[] nearest)
+    {
+        int count = 0;
+        AddSharks(fishes.Values, origin, range * range, nearest, ref count);
+        AddSharks(patrols.Values, origin, range * range, nearest, ref count);
+        return count;
+    }
+
+    private static void AddSharks(Dictionary<Cell, GameObject>.ValueCollection group, Vector3 origin,
+                                  float rangeSquared, FishController[] nearest, ref int count)
+    {
+        foreach (var item in group)
+        {
+            float distance = (item.transform.position - origin).sqrMagnitude;
+            if (distance > rangeSquared || !item.TryGetComponent<FishController>(out var fish) ||
+                !fish.isActiveAndEnabled || !fish.IsPredator)
+                continue;
+            int index = count;
+            while (index > 0 && (nearest[index - 1].transform.position - origin).sqrMagnitude > distance)
+            {
+                if (index < nearest.Length)
+                    nearest[index] = nearest[index - 1];
+                index--;
+            }
+            if (index < nearest.Length)
+            {
+                nearest[index] = fish;
+                count = Mathf.Min(count + 1, nearest.Length);
+            }
+        }
+    }
+
     private void SelectHunter(Dictionary<Cell, GameObject>.ValueCollection group, Vector3 observer, ref float nearest)
     {
         foreach (var item in group)

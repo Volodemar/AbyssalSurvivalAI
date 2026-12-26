@@ -12,6 +12,7 @@ public sealed class CockpitController : MonoBehaviour
     [SerializeField] private GameObject pilot;
     [SerializeField] private GameObject helmet;
     [SerializeField] private GameObject cylinder;
+    [SerializeField] private GameObject suit;
     [SerializeField] private TMP_Text oxygenGauge;
     [SerializeField] private TMP_Text oxygenState;
     [SerializeField] private Transform oxygenNeedle;
@@ -57,6 +58,7 @@ public sealed class CockpitController : MonoBehaviour
         pilot.SetActive(seated);
         helmet.SetActive(seated);
         cylinder.SetActive(seated);
+        suit.SetActive(seated);
         if (!seated)
         {
             oxygenState.text = "ОТСОЕДИНЁН";
@@ -137,6 +139,8 @@ public sealed class CockpitController : MonoBehaviour
             pressed = 1 + (int)target.ControlType;
 #endif
             Activate(target);
+            if (!enabled)
+                return;
             movement = afterPress;
         }
 
@@ -256,6 +260,7 @@ public sealed class CockpitController : MonoBehaviour
         var life = player.Survival;
         return type switch
         {
+            DiveSuit => "ЛКМ    Надеть скафандр и выйти в воду",
             LeftMotor => "Левый двигатель    /    Тяните вверх или вниз",
             RightMotor => "Правый двигатель    /    Тяните вверх или вниз",
             Cruise => "Общий ход    /    Вверх газ, вниз тормоз",
@@ -295,6 +300,10 @@ public sealed class CockpitController : MonoBehaviour
             player.Feedback.Click();
         switch (control.ControlType)
         {
+            case DiveSuit:
+                control.Indicate(false, true);
+                player.ExitBathyscaphe();
+                return;
             case LeftMotor:
             case RightMotor:
             case Cruise:

@@ -1,6 +1,6 @@
 # ARCHITECTURE_GRAPH
 
-> Сгенерировано: 2026-12-26T23:29:22
+> Сгенерировано: 2026-12-27T00:32:56
 > Скрипт: script_graph.py v1.0.0
 > Проект — Abyssal Survival AI
 
@@ -8,15 +8,15 @@
 
 ## Сводка
 
-- Классов: **48**
+- Классов: **49**
   - MonoBehaviour: 28
-  - Plain: 14
+  - Plain: 15
   - ScriptableObject: 5
   - Editor: 1
 - Интерфейсов: **0**
-- Структур: **2**
+- Структур: **3**
 - Сцен (.unity): **4**
-- Префабов с пользовательскими скриптами: **40** из 52
+- Префабов с пользовательскими скриптами: **40** из 53
 - Полей `[Inject]`: **0**
 - Синглтонов (`static Instance`): **1**
 - Шейдеров: **28** (22 .shader, 2 .hlsl, 0 .compute, 4 .shadergraph)
@@ -25,10 +25,10 @@
 
 Подсчёт файлов по top-level папкам `Assets/`. Колонки: cs, shader+hlsl, prefab, unity, asset, mat, всего.
 
-- `Assets/!AbyssalSurvivalAI/` — cs:43 sh:9 prefab:52 unity:3 asset:22 mat:37 всего:166
-  - `Assets/!AbyssalSurvivalAI/Editor/` — cs:5 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:5
+- `Assets/!AbyssalSurvivalAI/` — cs:44 sh:9 prefab:53 unity:3 asset:22 mat:37 всего:168
+  - `Assets/!AbyssalSurvivalAI/Editor/` — cs:6 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:6
   - `Assets/!AbyssalSurvivalAI/Materials/` — cs:0 sh:0 prefab:0 unity:0 asset:0 mat:36 всего:36
-  - `Assets/!AbyssalSurvivalAI/Prefabs/` — cs:0 sh:0 prefab:52 unity:0 asset:0 mat:0 всего:52
+  - `Assets/!AbyssalSurvivalAI/Prefabs/` — cs:0 sh:0 prefab:53 unity:0 asset:0 mat:0 всего:53
   - `Assets/!AbyssalSurvivalAI/Scripts/` — cs:38 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:38
   - `Assets/!AbyssalSurvivalAI/Settings/` — cs:0 sh:0 prefab:0 unity:0 asset:22 mat:1 всего:23
   - `Assets/!AbyssalSurvivalAI/Shaders/` — cs:0 sh:9 prefab:0 unity:0 asset:0 mat:0 всего:9
@@ -146,7 +146,7 @@
 - *Editor* (внешний)
   - ReadmeEditor
 
-**Классы без базы и без наследников (14):** AbyssalBuild, AbyssalChecks, AbyssalReefs, AbyssalSites, AbyssalTextures, DivePointer, GameData, Layout, Rock, SaveGameData, SaveService, SceneNames, Section, SurveyGrid
+**Классы без базы и без наследников (15):** AbyssalBuild, AbyssalChecks, AbyssalDiveKit, AbyssalReefs, AbyssalSites, AbyssalTextures, DivePointer, GameData, Layout, Rock, SaveGameData, SaveService, SceneNames, Section, SurveyGrid
 
 ## Менеджеры, контроллеры, системы, сервисы
 
@@ -232,5 +232,5 @@ Editor/Tests папки исключены.
 
 ## Большие файлы (> 500 строк)
 
-- `Assets/!AbyssalSurvivalAI/Editor/AbyssalChecks.cs` — 720 строк (главный класс: AbyssalChecks)
-- `Assets/!AbyssalSurvivalAI/Scripts/World/WorldContentGenerator.cs` — 613 строк (главный класс: WorldContentGenerator)
+- `Assets/!AbyssalSurvivalAI/Editor/AbyssalChecks.cs` — 813 строк (главный класс: AbyssalChecks)
+- `Assets/!AbyssalSurvivalAI/Scripts/World/WorldContentGenerator.cs` — 645 строк (главный класс: WorldContentGenerator)

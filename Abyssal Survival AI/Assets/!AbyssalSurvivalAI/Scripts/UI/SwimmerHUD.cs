@@ -31,7 +31,23 @@ public sealed class SwimmerHUD : MonoBehaviour
     [SerializeField] private Color danger;
     [SerializeField] private Color gold;
 
+    [System.Serializable]
+    private struct SharkTag
+    {
+        public RectTransform panel;
+        public RectTransform arrow;
+        public TMP_Text label;
+    }
+
+    [SerializeField] private SharkTag[] sharkTags;
+    [SerializeField] private float sharkRange = 30f;
+    private FishController[] sharks;
     private float nextReading;
+
+    private void Awake()
+    {
+        sharks = new FishController[sharkTags.Length];
+    }
 
     private void LateUpdate()
     {
@@ -40,6 +56,7 @@ public sealed class SwimmerHUD : MonoBehaviour
         if (player.Paused)
         {
             helmPointer.gameObject.SetActive(false);
+            ShowSharks(false);
             if (player.GameOver)
             {
                 gameObject.SetActive(false);
@@ -90,8 +107,9 @@ public sealed class SwimmerHUD : MonoBehaviour
             protection.SetText(player.Protected ? "В ЗАЩИТЕ    •    До границы {0} м" : "ВНЕ ЗАЩИТЫ    •    До поля {0} м",
                                Mathf.Ceil(Mathf.Abs(player.SafeMargin)));
         }
-        modeText.text = !swimming ? "[TAB]   Выйти в воду" :
-            player.CanReturn ? "[TAB]   В кабину" : life.Boosting ? "Ускорение   /   O2 ×2" :
+        modeText.text = !swimming ? "Скафандр справа" :
+            player.CanReturn ? "[TAB]   В кабину" : player.WithinReach ? "Прицел на корпус" :
+            life.Boosting ? "Ускорение   /   O2 ×2" :
             "[SHIFT]   Ускориться";
 
         string tip = swimming ? "WASD   Плыть      Пробел / Ctrl   Глубина" : "Кухня слева    Карта справа    ПКМ   Центр";
@@ -131,11 +149,12 @@ public sealed class SwimmerHUD : MonoBehaviour
         message.text = notice;
         message.color = alarm ? danger : safe;
         Guide(swimming, hovering, critical || player.SharkNearby);
+        ShowSharks(swimming && !player.Shopping);
     }
 
     private void Guide(bool swimming, bool hovering, bool urgent)
     {
-        if (hovering || !swimming && (!modules.ScanActive || cockpit.ReadingChart))
+        if (hovering && !urgent || !swimming && (!modules.ScanActive || cockpit.ReadingChart))
         {
             marker.gameObject.SetActive(false);
             return;
@@ -174,32 +193,92 @@ public sealed class SwimmerHUD : MonoBehaviour
         }
 
         marker.gameObject.SetActive(true);
-        var bounds = ((RectTransform)marker.parent).rect;
-        Vector3 projected = view.WorldToViewportPoint(point);
-        Vector2 offset = Vector2.Scale((Vector2)projected - Vector2.one * 0.5f, bounds.size);
-        if (projected.z < 0f)
+        marker.anchoredPosition = Project(view, point, ((RectTransform)marker.parent).rect.size, swimming, out var heading);
+        pointer.localRotation = heading;
+        bearing.color = color;
+        float distance = point == player.Hull.position ? player.DistanceToBathyscaphe : Vector3.Distance(eye, point);
+        bearing.text = title + "   " + Mathf.CeilToInt(distance) + " м";
+    }
+
+    private Vector2 Project(Camera view, Vector3 point, Vector2 size, bool swimming, out Quaternion heading)
+    {
+        var projected = view.WorldToViewportPoint(point);
+        Vector2 offset = Vector2.Scale((Vector2)projected - Vector2.one * .5f, size);
+        if (projected.z <= 0f)
         {
             offset = -offset;
-            if (offset.sqrMagnitude < 0.1f)
+            if (offset.sqrMagnitude < .1f)
                 offset = Vector2.right;
-            offset = offset.normalized * bounds.width;
+            offset = offset.normalized * size.x;
         }
-        Vector2 limit = bounds.size * 0.5f - new Vector2(192, 222);
+        Vector2 limit = size * .5f - new Vector2(192, 222);
         float ratio = Mathf.Max(Mathf.Abs(offset.x) / limit.x, Mathf.Abs(offset.y) / limit.y);
         bool edge = ratio > 1f;
+        heading = Quaternion.Euler(0, 0, edge ? Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg - 90f : 180f);
         if (edge)
             offset /= ratio;
         else
             offset.y = Mathf.Clamp(offset.y + 115f, -limit.y, limit.y);
         if (message.transform.parent.gameObject.activeSelf && Mathf.Abs(offset.x) < 550f)
-            offset.y = Mathf.Min(offset.y, bounds.height * 0.5f - 332f);
-        if (swimming && offset.x > bounds.width * .5f - 705f)
-            offset.y = Mathf.Min(offset.y, bounds.height * .5f - 318f);
-        marker.anchoredPosition = offset;
-        pointer.localRotation = Quaternion.Euler(0, 0, edge ? Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg - 90f : 180f);
-        bearing.color = color;
-        float distance = point == player.Hull.position ? player.DistanceToBathyscaphe : Vector3.Distance(eye, point);
-        bearing.text = title + "   " + Mathf.CeilToInt(distance) + " м";
+            offset.y = Mathf.Min(offset.y, size.y * .5f - 332f);
+        if (swimming && offset.x > size.x * .5f - 705f)
+            offset.y = Mathf.Min(offset.y, size.y * .5f - 318f);
+        return offset;
+    }
+
+    private void ShowSharks(bool swimming)
+    {
+        int count = swimming ? player.Content.NearbySharks(player.Swimmer.transform.position, sharkRange, sharks) : 0;
+        var size = ((RectTransform)marker.parent).rect.size;
+        for (int i = 0; i < sharkTags.Length; i++)
+        {
+            var tag = sharkTags[i];
+            tag.panel.gameObject.SetActive(i < count);
+            if (i >= count)
+                continue;
+            var point = sharks[i].transform.position;
+            var position = Project(player.ActiveCamera, point, size, true, out var heading);
+            tag.panel.anchoredPosition = FreePosition(position, size, i);
+            tag.arrow.localRotation = heading;
+            tag.label.SetText("АКУЛА   {0} м", Mathf.Ceil(Vector3.Distance(player.Swimmer.transform.position, point)));
+            tag.label.color = sharks[i].Hunting ? Color.white : danger;
+        }
+    }
+
+    private Vector2 FreePosition(Vector2 point, Vector2 size, int index)
+    {
+        float bottom = -size.y * .5f + 150f;
+        for (int column = 0; column < 3; column++)
+        {
+            float x = point.x + column * (point.x > 0 ? -240f : 240f);
+            float top = size.y * .5f - 240f;
+            if (message.transform.parent.gameObject.activeSelf && Mathf.Abs(x) < 550f)
+                top = size.y * .5f - 332f;
+            if (x > size.x * .5f - 705f)
+                top = Mathf.Min(top, size.y * .5f - 318f);
+            for (int row = 0; row <= 2 * (index + 4); row++)
+            {
+                float y = Mathf.Min(point.y, top) + (row % 2 == 0 ? -1 : 1) * ((row + 1) / 2) * 62f;
+                if (y < bottom || y > top || Mathf.Abs(x) < 160f && Mathf.Abs(y) < 61f)
+                    continue;
+                if (marker.gameObject.activeSelf && Mathf.Abs(marker.anchoredPosition.x - x) < 277f &&
+                    Mathf.Abs(marker.anchoredPosition.y - y) < 61f)
+                    continue;
+                bool clear = true;
+                for (int i = 0; i < index; i++)
+                {
+                    Vector2 other = sharkTags[i].panel.anchoredPosition;
+                    if (Mathf.Abs(other.x - x) < 232f && Mathf.Abs(other.y - y) < 58f)
+                    {
+                        clear = false;
+                        break;
+                    }
+                }
+                if (clear)
+                    return new Vector2(x, y);
+            }
+        }
+        return point;
     }
 
     private void OnEnable()

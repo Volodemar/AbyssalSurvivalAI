@@ -6,6 +6,7 @@ FBX уже лежат в Unity. Повторный экспорт нужен п�
 |---|---|---|
 | `Cockpit/generate_cockpit.py` | BathyscapheCockpit.fbx, рядом с исходником обновляются .blend и рендер из кресла | [Кабина](../skills/unity-cockpit-modeling/SKILL.md) |
 | `World/generate_modules.py` | Modules, шесть внешних моделей, Station и Instruments | [Оборудование](../skills/unity-bathyscaphe-modules/SKILL.md) |
+| `World/generate_suit.py` | Modules/SuitStand.fbx, крепление SuitRack и отдельный скафандр Suit | [Кабина](../skills/unity-cockpit-modeling/SKILL.md) |
 | `World/generate_bridge.py` | Modules/Bridge, угловые секции консоли, крепления, приборы и стрелки | [Кабина](../skills/unity-cockpit-modeling/SKILL.md) |
 | `World/generate_world_content.py` | World, четыре растения, три группы рифов, три донных сада, Shoal и описание твёрдых объёмов ReefVolumes.json | [Мир](../skills/unity-world-content/SKILL.md) |
 | `World/generate_sites.py` | World, 11 мест с сетками Structure, добыча и ядовитые растения. Modules, три обвеса по схемам | [Разведка](../skills/unity-survey-sites/SKILL.md) |
@@ -16,6 +17,7 @@ FBX уже лежат в Unity. Повторный экспорт нужен п�
 blender -b --factory-startup --python-exit-code 1 -P Blender/Cockpit/generate_cockpit.py
 blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_modules.py
 blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_bridge.py
+blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_suit.py
 blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_world_content.py
 blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_sites.py
 blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_chest.py
@@ -49,3 +51,7 @@ blender -b --factory-startup --python-exit-code 1 -P Blender/World/generate_rigg
 После импорта generate_sites.py запустить в Unity «Abyssal → Обновить точки интереса» или AbyssalSites.Refresh. Команда пересобирает содержимое Finds в каждом Prefabs/World/Sites, обновляет сетку, MeshCollider и ссылки WorldContentDefinition. Ручные добавления под Finds при этом теряются. Править раскладку в Editor/AbyssalSites.cs. Визуальный слой g содержит детали и цвет, wall хранит только конструкцию. Оставлять свободную полосу поперёк судна на Y Blender = 0 и путь вдоль Z Unity в руинах. Проверить капсулой диаметра 0,7 и высоты 1,7 м. В корпусе сборки менять только исходники и привязки префаба.
 
 В generate_bridge.py находятся корпус картографа ChartCase и прибор Medic. Depth — плоскость с единичной исходной шириной, центр в нуле, лицевая сторона смотрит в локальную −Z. Масштабировать вместе с охватом рамки. Луч сверяется с плоскостью с учётом этого масштаба.
+
+## Выход с правого борта
+
+При повторном экспорте скафандра сохранить имена Suit и SuitRack и общий ноль. После импорта выполнить Abyssal → Обновить скафандр и метки акул. Команда AbyssalDiveKit.Refresh обновляет связанные префабы Bathyscaphe и UIWindowGame и сверяет привязки Game. Положение и поворот задаются в Mount. Оба меша используют Steel с цветами вершин. Визор набран из выпуклых сечений с бликом в цвете вершин. Надпись «ВЫХОД» установлена в Unity. Проверять отдельно пустую стойку, стык с баллоном, высоту края крепления и световой проём карты.
