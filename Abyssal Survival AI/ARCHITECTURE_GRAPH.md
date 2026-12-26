@@ -1,6 +1,6 @@
 # ARCHITECTURE_GRAPH
 
-> Сгенерировано: 2026-12-26T19:58:47
+> Сгенерировано: 2026-12-26T22:09:13
 > Скрипт: script_graph.py v1.0.0
 > Проект — Abyssal Survival AI
 
@@ -232,5 +232,5 @@ Editor/Tests папки исключены.
 
 ## Большие файлы (> 500 строк)
 
-- `Assets/!AbyssalSurvivalAI/Editor/AbyssalChecks.cs` — 708 строк (главный класс: AbyssalChecks)
+- `Assets/!AbyssalSurvivalAI/Editor/AbyssalChecks.cs` — 720 строк (главный класс: AbyssalChecks)
 - `Assets/!AbyssalSurvivalAI/Scripts/World/WorldContentGenerator.cs` — 613 строк (главный класс: WorldContentGenerator)

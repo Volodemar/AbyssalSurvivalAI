@@ -19,6 +19,7 @@ NAMES = {
     "targetAtExit": "При выходе был подсвечен прибор", "offCanvas": "Нажатие за полотном",
     "releaseOutside": "Прибор отпущен за полотном", "drifting": "Смещение при заявленном захвате",
     "canvasFocus": "Фокус полотна", "canvasBlur": "Полотно потеряло фокус",
+    "idleX": "Самоповорот X", "idleY": "Самоповорот Y",
     "hoverOutside": "Прибор при мыши вне поля", "clickOffTarget": "Щелчок по полю мимо игры",
     "actionMissing": "Нет действия по прибору", "pressMissing": "Unity не получила нажатие",
 }
@@ -66,9 +67,11 @@ def describe(row):
         fields.append(f'мышь {row["raw"][:2]} → ввод {row["filtered"]} → команда {row["command"]} → факт {row["delta"]}')
         if abs(row["command"][0]) > 180:
             fields.append("факт по модулю 360°")
-        if row["mode"] == 2:
+        if row.get("outside"):
+            fields.append("за границей управления")
+        if row["mode"] == 2 and "pan" in row:
             fields.append(f'край {row["pan"]} возврат {row["returning"]}')
-        else:
+        if row["mode"] == 1:
             fields.append(f'указатель {row["aim"]} флаги {row["flags"]}')
     fields.extend(NAMES.get(value, value) for value in row.get("notes", []))
     return "  ".join(fields)
@@ -92,6 +95,14 @@ def report(args):
     marks = [r for r in rows if r["type"] == "mark"]
     counts = Counter(t for r in rows for t in r.get("notes", []))
     print("Сеанс", session, stamp(rows[0]), "—", stamp(rows[-1]), "записей", len(rows))
+    print("Запросов захвата", sum(r["type"] == "request" for r in rows),
+          "отказов", sum(r["type"] == "denied" for r in rows),
+          "событий успешного захвата", sum(r["type"] == "pointerlockchange" and r["lock"] for r in rows))
+    for mode, name in [(1, "Рубка"), (2, "Вода")]:
+        idle = [r for r in rows if r["type"] == "frame" and r["mode"] == mode and
+                (not r["lock"] or r["drift"]) and not r["raw"][4] and not (r["flags"] & 48) and
+                not r["held"] and any(abs(v) > .01 for v in r["delta"])]
+        print(name, "отсчётов с поворотом без движения мыши при отказе", len(idle))
     print("Метки F8", ", ".join(f'{r["mark"]} в {stamp(r)}' for r in marks) or "нет")
     print("Пропуски номеров", rows[-1]["n"] - rows[0]["n"] + 1 - len(rows))
     for label, amount in counts.items():

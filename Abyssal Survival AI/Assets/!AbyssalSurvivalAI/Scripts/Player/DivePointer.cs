@@ -13,21 +13,20 @@ public static class DivePointer
     public static bool Locked => AbyssInput(0) > 0;
     public static bool PauseRequested => AbyssInput(1) > 0;
 
+    public static bool Outside => AbyssInput(4) > 0;
+    public static bool TakeEntry() => AbyssInput(5) > 0;
+    public static bool TakeRecenter() => AbyssInput(6) > 0;
+    public static bool Placing => AbyssInput(9) > 0;
+    public static Vector2 ViewSize => new(Mathf.Max(1f, AbyssInput(7)), Mathf.Max(1f, AbyssInput(8)));
+
     public static Vector2 SwimTurn(float sensitivity)
     {
         bool locked = Locked;
-        Vector2 motion = Turn(sensitivity);
-        if (!locked)
-            motion += new Vector2(Pan(AbyssInput(7)), Pan(AbyssInput(8))) * Time.deltaTime;
-        return motion;
-    }
-
-    private static float Pan(float lean)
-    {
-        if (lean == 0f)
-            return 0f;
-        float rate = Mathf.Lerp(42f, 138f, Mathf.InverseLerp(.35f, .8f, Mathf.Abs(lean)));
-        return Mathf.Sign(lean) * rate;
+        Vector2 motion = Turn(1f);
+        if (locked)
+            return motion * sensitivity;
+        Vector2 size = ViewSize;
+        return new Vector2(motion.x * 450f / size.x, motion.y * 180f / size.y);
     }
 
 #if ABYSS_INPUT_TRACE
@@ -54,15 +53,6 @@ public static class DivePointer
         return delta * sensitivity;
     }
 
-    public static bool OutsideCockpit(ref Vector2 cursor)
-    {
-        if (AbyssInput(4) == 0)
-            return false;
-        cursor = new Vector2((1f + AbyssInput(5)) * .5f * Screen.width,
-                             (1f + AbyssInput(6)) * .5f * Screen.height);
-        return true;
-    }
-
     public static void SetMode(bool swimming, bool modal)
     {
         AbyssMode(modal ? 0 : swimming ? 2 : 1);
@@ -71,9 +61,12 @@ public static class DivePointer
     public static bool Locked => Cursor.lockState == CursorLockMode.Locked;
     public static bool PauseRequested => false;
     public static Vector2 SwimTurn(float sensitivity) => Turn(sensitivity);
-    public static bool OutsideCockpit(ref Vector2 cursor) =>
-        cursor.x < 0 || cursor.y < 0 || cursor.x > Screen.width || cursor.y > Screen.height;
     public static Vector2 Turn(float sensitivity) => Mouse.current.delta.ReadValue() * sensitivity;
+    public static bool Outside => false;
+    public static bool TakeEntry() => false;
+    public static bool TakeRecenter() => false;
+    public static bool Placing => false;
+    public static Vector2 ViewSize => new(Screen.width, Screen.height);
 
     public static void SetMode(bool swimming, bool modal)
     {

@@ -91,9 +91,13 @@ public sealed class CockpitController : MonoBehaviour
         Vector2 before = new Vector2(cameraYaw, cameraPitch);
         int pressed = 0;
 #endif
+        bool locked = DivePointer.Locked;
         Vector2 movement = DivePointer.Turn(1f);
-        Vector2 cursor = mouse.position.ReadValue();
-        bool outside = !DivePointer.Locked && DivePointer.OutsideCockpit(ref cursor);
+        bool outside = !locked && DivePointer.Outside;
+        bool entered = DivePointer.TakeEntry();
+        bool reset = DivePointer.TakeRecenter() || locked && mouse.rightButton.wasPressedThisFrame;
+        bool placing = DivePointer.Placing;
+        Vector2 turn = Vector2.zero;
         if (!Application.isFocused)
             return;
 
@@ -110,25 +114,26 @@ public sealed class CockpitController : MonoBehaviour
                 control.gameObject.SetActive(visible);
         }
 
-        if (mouse.rightButton.wasPressedThisFrame && !captured)
+        if (!captured)
         {
-            ResetView();
-            movement = Vector2.zero;
-        }
-        else if (!captured)
-        {
-            if (DivePointer.Locked)
-                aim += new Vector2(movement.x * 2f / Screen.width, movement.y * 2f / Screen.height);
-            else if (outside || movement.sqrMagnitude > 0f || mouse.leftButton.wasPressedThisFrame)
-                aim = new Vector2(2f * cursor.x / Screen.width - 1f, 2f * cursor.y / Screen.height - 1f);
-            aim = LimitAim(aim);
+            if (reset)
+                ResetView();
+            else if (!outside && !placing)
+            {
+                if (entered)
+                    aim = Vector2.zero;
+                Vector2 size = DivePointer.ViewSize;
+                Vector2 spill = MovePointer(new Vector2(2f * movement.x / size.x, 2f * movement.y / size.y));
+                if (!locked)
+                    turn = Vector2.Scale(spill, new Vector2(220f, 140f));
+            }
         }
 
-        CockpitControl target = outside ? null : FindControl(Pointer);
+        CockpitControl target = outside || placing ? null : FindControl(Pointer);
         if (captured)
         {
             if (IsLever(captured.ControlType))
-                Drag(movement.y / Mathf.Max(1f, Screen.height * .25f));
+                Drag(movement.y / Mathf.Max(1f, DivePointer.ViewSize.y * .25f));
             if (!mouse.leftButton.isPressed)
                 Release();
             else if (captured.ControlType is Ascend or Descend)
@@ -153,15 +158,23 @@ public sealed class CockpitController : MonoBehaviour
         var focus = captured ? captured : target;
         Hint = focus ? Describe(focus.ControlType) : "";
         if (!captured)
-            UpdateCamera(aim);
+        {
+            if (locked)
+                turn = UpdateCamera(aim);
+            else
+            {
+                edgeSpeed = Vector2.zero;
+                RotateView(turn);
+            }
+        }
 #if ABYSS_INPUT_TRACE && UNITY_WEBGL && !UNITY_EDITOR
         Vector3 actual = playerCamera.transform.localEulerAngles;
-        DivePointer.Record(captured ? Vector2.zero : edgeSpeed * (cameraTurnSpeed * Time.deltaTime), before,
+        DivePointer.Record(turn, before,
             new Vector2(Mathf.DeltaAngle(0, actual.y), Mathf.DeltaAngle(0, actual.x)), aim,
             target ? 1 + (int)target.ControlType : 0, captured ? 1 + (int)captured.ControlType : 0, pressed,
             (mouse.leftButton.wasPressedThisFrame ? 1 : 0) | (mouse.leftButton.isPressed ? 2 : 0) |
             (outside ? 4 : 0) | (target && !Available(target.ControlType) ? 8 : 0) |
-            (mouse.rightButton.wasPressedThisFrame ? 16 : 0));
+            (reset ? 16 : 0) | (entered ? 64 : 0) | (placing ? 128 : 0));
 #endif
         RefreshInstruments();
     }
@@ -326,15 +339,28 @@ public sealed class CockpitController : MonoBehaviour
     private Vector2 LimitAim(Vector2 value) => new Vector2(
         Mathf.Clamp(value.x, -lookThreshold, lookThreshold), Mathf.Clamp(value.y, -lookThreshold, lookThreshold));
 
-    private void UpdateCamera(Vector2 normalized)
+    private Vector2 MovePointer(Vector2 offset)
+    {
+        Vector2 next = aim + offset;
+        aim = LimitAim(next);
+        return next - aim;
+    }
+
+    private Vector2 UpdateCamera(Vector2 normalized)
     {
         float x = Mathf.Abs(normalized.x) >= lookThreshold ? Mathf.Sign(normalized.x) : 0f;
         float y = Mathf.Abs(normalized.y) >= lookThreshold ? Mathf.Sign(normalized.y) : 0f;
         edgeSpeed.x = x == 0 ? 0 : Mathf.MoveTowards(edgeSpeed.x, x, Time.deltaTime * 4f);
         edgeSpeed.y = y == 0 ? 0 : Mathf.MoveTowards(edgeSpeed.y, y, Time.deltaTime * 4f);
-        float step = cameraTurnSpeed * Time.deltaTime;
-        cameraYaw += edgeSpeed.x * step;
-        cameraPitch -= edgeSpeed.y * step;
+        Vector2 turn = edgeSpeed * (cameraTurnSpeed * Time.deltaTime);
+        RotateView(turn);
+        return turn;
+    }
+
+    private void RotateView(Vector2 turn)
+    {
+        cameraYaw += turn.x;
+        cameraPitch -= turn.y;
         cameraYaw = Mathf.Clamp(cameraYaw, -116f, 116f);
         cameraPitch = Mathf.Clamp(cameraPitch, -46f, 80f);
         playerCamera.transform.localRotation = Quaternion.Euler(cameraPitch, cameraYaw, 0f);

@@ -52,7 +52,10 @@ public sealed class SwimmerHUD : MonoBehaviour
         bool hovering = interaction.CurrentTarget || interaction.CurrentModule;
         cargo.transform.parent.gameObject.SetActive(swimming);
         oxygenText.transform.parent.gameObject.SetActive(swimming);
-        helmPointer.gameObject.SetActive(!swimming);
+        bool free = !DivePointer.Locked;
+        bool outside = free && DivePointer.Outside;
+        bool placing = free && DivePointer.Placing;
+        helmPointer.gameObject.SetActive(!swimming && !outside && !placing);
         if (!swimming)
         {
             helmPointer.position = cockpit.Pointer;
@@ -99,8 +102,14 @@ public sealed class SwimmerHUD : MonoBehaviour
             tip = "[W]   К сундуку      [E]   Открыть вблизи";
         if (!swimming && !string.IsNullOrEmpty(cockpit.Hint))
             tip = cockpit.Hint;
-        if (swimming && !player.Paused && !DivePointer.Locked)
-            tip = "Край — поворот    ПКМ — центр    ЛКМ — захват";
+        if (swimming && free)
+            tip = "ЛКМ   Захват      ПКМ   Переставить мышь";
+        if (!swimming && free && string.IsNullOrEmpty(cockpit.Hint))
+            tip = "ПКМ   Центр     Удерживайте для переноса мыши";
+        if (placing)
+            tip = "Переставьте мышь и отпустите ПКМ";
+        if (outside)
+            tip = "Верните мышь в игровое поле";
         hint.text = tip;
         hint.gameObject.SetActive(!swimming || !hovering);
 

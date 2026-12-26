@@ -12,7 +12,7 @@
   let movement = [0, 0, 0, 0, 0], since = 0, first = null
   let queue = [], dropped = 0, interrupted = false
   let area = canvas.getBoundingClientRect()
-  let returning = [false, false], clutch = false
+  let clutch = false
 
   function banner() {
     document.title = (interrupted ? "Нет связи с журналом" : "● Запись ввода" + (marks ? " · F8 × " + marks : "")) + " | " + title
@@ -80,7 +80,6 @@
       mode = state.mode
       write(type, {...target(), ...takeMotion()})
       last = null
-      returning = [false, false]
       clutch = false
       pendingClick = 0
       if (!mode) flush()
@@ -94,24 +93,21 @@
     state = source
     mode = source.mode
     const now = performance.now()
-    if (source.locked && !source.drifting) returning = [false, false]
-    else if (position && mode === 2) {
-      const offset = [(position[0] - area.left) * 2 / area.width - 1, 1 - (position[1] - area.top) * 2 / area.height]
-      for (let i = 0; i < 2; i++) {
-        if (last?.pan[i] * movement[i] < 0) returning[i] = true
-        if (Math.abs(offset[i]) < .1 || offset[i] * movement[i] > 0) returning[i] = false
-      }
-    }
     const delta = [round(((yaw - oldYaw + 540) % 360) - 180), round(oldPitch - pitch)]
     const record = {
       frame:index, dt:round(dt * 1000), ...takeMotion(), filtered:[round(dx), round(dy)],
       command:[round(sx), round(sy)], look:[round(yaw), round(pitch)], delta, aim:[round(ax), round(ay)],
-      pan:[round(state.panX), round(state.panY)], returning:returning.slice(), clutch,
+      outside:!!state.edge, clutch:clutch || !!state.placing,
       hover:controls[hovered], held:controls[held], action:controls[acted], flags
     }
     const issues = []
     const raw = record.raw
     clutch = false
+    const free = !source.locked || source.drifting
+    if (free && !held && !record.clutch && !(flags & 48)) {
+      if (!raw[2] && Math.abs(delta[0]) > .01) issues.push("idleX")
+      if (!raw[3] && Math.abs(delta[1]) > .01) issues.push("idleY")
+    }
     if (mode === 2) {
       for (let i = 0; i < 2; i++) {
         const axis = i ? "Y" : "X"
@@ -120,8 +116,7 @@
         if (!i && Math.abs(sx) > 180 && Math.abs(sx - 360 * Math.round(sx / 360)) < .01) continue
         if (Math.abs(record.command[i]) > .01) issues.push("turnMissing" + axis)
         else if (Math.abs(raw[i]) >= 2 && !record.clutch && !(buttons & 2)) {
-          if (returning[i] || last?.returning[i] || last?.pan[i] * raw[i] < 0) issues.push("return" + axis)
-          else if (!(flags & 32)) issues.push("filtered" + axis)
+          if (!record.outside && !(flags & 32)) issues.push("filtered" + axis)
         }
       }
     } else if (mode === 1) {
@@ -180,7 +175,7 @@
     canvas.addEventListener(name, e => {
       if (!mode) return
       area = canvas.getBoundingClientRect()
-      locate(e)
+      if (zone !== "outside" || name !== "mouseleave") locate(e)
       write(name, {...target(), notes: name === "mouseleave" && last?.hover && !last.held ? ["targetAtExit"] : undefined})
     })
   }

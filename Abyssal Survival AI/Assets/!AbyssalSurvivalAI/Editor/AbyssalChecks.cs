@@ -540,7 +540,19 @@ public static class AbyssalChecks
             Call(cockpit, "UpdateCamera", position);
             float yaw = Mathf.DeltaAngle(0f, camera.transform.localEulerAngles.y);
             Check(side * yaw > 0f && Call(cockpit, "FindControl", position) == null,
-                  "за границей экрана продолжается только обзор " + side);
+                  "при захвате край указателя вращает голову " + side);
+            cockpit.ResetView();
+            Vector2 spill = (Vector2)Call(cockpit, "MovePointer", new Vector2(side * .55f, .43f));
+            Check(Mathf.Abs(spill.x - side * .2f) < .001f && Mathf.Abs(spill.y - .08f) < .001f,
+                  "без захвата учитывается только избыток движения " + side);
+            Call(cockpit, "RotateView", Vector2.Scale(spill, new Vector2(220, 140)));
+            Quaternion pose = camera.transform.localRotation;
+            var idle = (Vector2)Call(cockpit, "MovePointer", Vector2.zero);
+            Call(cockpit, "RotateView", idle);
+            Check(idle == Vector2.zero && Quaternion.Angle(pose, camera.transform.localRotation) < .01f,
+                  "остановка на обеих осях при неподвижной мыши " + side);
+            Vector2 back = (Vector2)Call(cockpit, "MovePointer", new Vector2(-side * .04f, -.01f));
+            Check(back == Vector2.zero, "обратный ход сразу уводит указатель с края " + side);
             cockpit.ResetView();
         }
         Physics.SyncTransforms();
