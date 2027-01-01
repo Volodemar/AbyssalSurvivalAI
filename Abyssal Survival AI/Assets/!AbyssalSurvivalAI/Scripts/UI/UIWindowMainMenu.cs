@@ -33,6 +33,7 @@ public sealed class UIWindowMainMenu : UIWindow
 
     public override void Open()
     {
+        DivePointer.Windowed();
         continueButton.interactable = GameManager.Instance != null && GameManager.Instance.CanContinue();
         base.Open();
     }
@@ -47,12 +48,12 @@ public sealed class UIWindowMainMenu : UIWindow
             return;
         }
         if (GameManager.Instance != null)
-            GameManager.Instance.StartNewGame();
+            StartCoroutine(DivePointer.EnterGame(GameManager.Instance.StartNewGame));
     }
 
     private void OnContinue()
     {
         if (GameManager.Instance != null)
-            GameManager.Instance.ContinueGame();
+            StartCoroutine(DivePointer.EnterGame(GameManager.Instance.ContinueGame));
     }
 }

@@ -7,27 +7,32 @@ using System.Runtime.InteropServices;
 public static class DivePointer
 {
 #if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")] private static extern int AbyssScreen(int command);
     [DllImport("__Internal")] private static extern void AbyssMode(int mode);
     [DllImport("__Internal")] private static extern float AbyssInput(int axis);
 
     public static bool Locked => AbyssInput(0) > 0;
-    public static bool PauseRequested => AbyssInput(1) > 0;
+    public static bool PauseRequested => AbyssInput(1) > 0 || AbyssInput(20) == 0;
 
+    public static bool Free => AbyssInput(15) > 0;
+    public static bool TakeEdgeReset() => AbyssInput(14) > 0;
+    public static bool Pressed => AbyssInput(16) > 0;
+    public static bool Held => AbyssInput(17) > 0;
     public static bool Outside => AbyssInput(4) > 0;
     public static bool TakeEntry() => AbyssInput(5) > 0;
     public static bool TakeRecenter() => AbyssInput(6) > 0;
-    public static bool Placing => AbyssInput(9) > 0;
     public static Vector2 AfterPress => new(AbyssInput(10), AbyssInput(11));
+    public static Vector2 AfterRelease => new(AbyssInput(18), AbyssInput(19));
     public static Vector2 ViewSize => new(Mathf.Max(1f, AbyssInput(7)), Mathf.Max(1f, AbyssInput(8)));
 
     public static Vector2 SwimTurn(float sensitivity)
     {
-        bool locked = Locked;
-        Vector2 motion = Turn(1f);
-        if (locked)
-            return motion * sensitivity;
+        var free = new Vector2(AbyssInput(12), AbyssInput(13));
+        Vector2 turn = (Turn(1f) - free) * sensitivity;
+        if (free == Vector2.zero)
+            return turn;
         Vector2 size = ViewSize;
-        return new Vector2(motion.x * 450f / size.x, motion.y * 180f / size.y);
+        return turn + new Vector2(free.x * 450f / size.x, free.y * 180f / size.y);
     }
 
 #if ABYSS_INPUT_TRACE
@@ -56,18 +61,22 @@ public static class DivePointer
 
     public static void SetMode(bool swimming, bool modal)
     {
-        AbyssMode(modal ? 0 : swimming ? 2 : 1);
+        AbyssMode(modal || AbyssInput(20) == 0 ? 0 : swimming ? 2 : 1);
     }
 #else
     public static bool Locked => Cursor.lockState == CursorLockMode.Locked;
     public static bool PauseRequested => false;
     public static Vector2 SwimTurn(float sensitivity) => Turn(sensitivity);
     public static Vector2 Turn(float sensitivity) => Mouse.current.delta.ReadValue() * sensitivity;
+    public static bool Free => !Locked;
+    public static bool TakeEdgeReset() => false;
+    public static bool Pressed => Mouse.current.leftButton.wasPressedThisFrame;
+    public static bool Held => Mouse.current.leftButton.isPressed;
     public static bool Outside => false;
     public static bool TakeEntry() => false;
-    public static bool TakeRecenter() => false;
-    public static bool Placing => false;
+    public static bool TakeRecenter() => Locked && Mouse.current.rightButton.wasPressedThisFrame;
     public static Vector2 AfterPress => Vector2.zero;
+    public static Vector2 AfterRelease => Vector2.zero;
     public static Vector2 ViewSize => new(Screen.width, Screen.height);
 
     public static void SetMode(bool swimming, bool modal)
@@ -76,4 +85,27 @@ public static class DivePointer
         Cursor.visible = !Locked;
     }
 #endif
+
+    public static System.Collections.IEnumerator EnterGame(System.Action start, bool capture = true)
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (AbyssScreen(capture ? 1 : 2) < 0)
+            yield break;
+        int result;
+        while ((result = AbyssScreen(0)) == 0)
+            yield return null;
+        if (result < 0)
+            yield break;
+#endif
+        start();
+        yield break;
+    }
+
+    public static void Windowed()
+    {
+        SetMode(false, true);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        AbyssScreen(-1);
+#endif
+    }
 }

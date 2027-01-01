@@ -12,7 +12,7 @@
   let movement = [0, 0, 0, 0, 0], since = 0, first = null
   let queue = [], dropped = 0, interrupted = false
   let area = canvas.getBoundingClientRect()
-  let clutch = false, jumping = false
+  let jumping = false, captured = false
 
   function banner() {
     document.title = (interrupted ? "Нет связи с журналом" : "● Запись ввода" + (marks ? " · F8 × " + marks : "")) + " | " + title
@@ -39,10 +39,10 @@
   function write(type, details = {}) {
     const locked = document.pointerLockElement === canvas
     queue.push({
-      n: ++sequence, ms: round(performance.now()), type, mode,
-      zone: locked && !state?.drifting ? "locked" : zone, xy: position,
+      n: ++sequence, ms: round(performance.now()), type, mode, phase:state?.phase,
+      zone: locked ? "locked" : zone, xy: position,
       focus: document.hasFocus(), visible: !document.hidden, active: document.activeElement === canvas,
-      lock: locked, drift: !!state?.drifting, capture: state?.pointer != null, buttons, ...details
+      lock: locked, drift: type === "driftRelock", capture: captured, buttons, ...details
     })
     if (queue.length >= 48) flush()
   }
@@ -76,13 +76,13 @@
 
   function event(type, source, error) {
     state = source
-    if (type === "lockJump" || type === "delayedJump" || type === "resizeJump" || type === "marginJump") jumping = true
+    if (type === "driftRelock" || type === "lockJump" || type === "delayedJump" || type === "resizeJump" || type === "marginJump") jumping = true
     if (type === "mode") {
       jumping = false
+      if (!state.mode) captured = false
       mode = state.mode
       write(type, {...target(), ...takeMotion()})
       last = null
-      clutch = false
       pendingClick = 0
       if (!mode) flush()
       else size()
@@ -99,14 +99,13 @@
     const record = {
       frame:index, dt:round(dt * 1000), ...takeMotion(), filtered:[round(dx), round(dy)],
       command:[round(sx), round(sy)], look:[round(yaw), round(pitch)], delta, aim:[round(ax), round(ay)],
-      outside:!!state.edge, clutch:clutch || !!state.placing,
+      outside:!!state.edge,
       hover:controls[hovered], held:controls[held], action:controls[acted], flags
     }
     const issues = []
     const raw = record.raw
-    clutch = false
-    const free = !source.locked || source.drifting
-    if (free && !held && !record.clutch && !(flags & 48)) {
+    const free = source.phase === "free"
+    if (free && !held && !(flags & 48)) {
       if (!raw[2] && Math.abs(delta[0]) > .01) issues.push("idleX")
       if (!raw[3] && Math.abs(delta[1]) > .01) issues.push("idleY")
     }
@@ -117,12 +116,12 @@
         if (i && Math.abs(pitch) >= 84.99 && Math.sign(sy) === -Math.sign(pitch)) continue
         if (!i && Math.abs(sx) > 180 && Math.abs(sx - 360 * Math.round(sx / 360)) < .01) continue
         if (Math.abs(record.command[i]) > .01) issues.push("turnMissing" + axis)
-        else if (Math.abs(raw[i]) >= 2 && !record.clutch && !(buttons & 2)) {
-          if (!jumping && !source.relock && !record.outside && !(flags & 32)) issues.push("filtered" + axis)
+        else if (Math.abs(raw[i]) >= 2) {
+          if (!jumping && (free || source.phase === "lock") && !record.outside && !(flags & 32)) issues.push("filtered" + axis)
         }
       }
     } else if (mode === 1) {
-      if (hovered && !held && (!source.locked || source.drifting) && zone !== "unknown" && zone !== "canvas")
+      if (hovered && !held && free && zone !== "unknown" && zone !== "canvas")
         issues.push("hoverOutside")
       if (flags & 1) {
         if (!acted && hovered && !(flags & 8) && !held) issues.push("actionMissing")
@@ -137,7 +136,6 @@
       }
     }
     jumping = false
-    if (source.drifting && !last?.wasDrifting) issues.push("drifting")
     if (issues.length) record.notes = issues
     const changed = !last || last.hover !== record.hover || last.held !== record.held ||
       last.flags !== flags || last.notes?.join() !== record.notes?.join()
@@ -146,7 +144,7 @@
       write("frame", record)
       lastWritten = now
     }
-    last = {...record, wasDrifting:source.drifting}
+    last = record
     lastAt = now
   }
 
@@ -154,7 +152,6 @@
   watch(window, "mousemove", e => {
     if (!mode || document.hidden) return
     locate(e)
-    if ((e.buttons & 2) && (!state?.locked || state?.drifting)) clutch = true
     if (!since) { since = performance.now(); first = position }
     movement[0] += e.movementX
     movement[1] -= e.movementY
@@ -165,11 +162,13 @@
   for (const kind of ["pointerdown","pointerup","pointercancel","click","auxclick","gotpointercapture","lostpointercapture"]) {
     watch(window, kind, e => {
       if (!mode || e.pointerType && e.pointerType !== "mouse") return
+      if (kind === "gotpointercapture") captured = true
+      if (kind === "lostpointercapture") captured = false
       if (kind !== "gotpointercapture" && kind !== "lostpointercapture") locate(e)
       const off = e.target !== canvas
       const past = zone !== "canvas" && !document.pointerLockElement
       if (mode === 1 && kind === "pointerdown" && e.button === 0 && !off) pendingClick = performance.now()
-      write(kind, {...target(), button:e.button, hitCanvas:!off,
+      write(kind, {...target(), button:e.button, pointerId:e.pointerId, hitCanvas:!off,
                    notes: (off || past) && kind === "pointerdown" ? [last?.hover ? "clickOffTarget" : "offCanvas"] :
                      past && last?.held && kind === "pointerup" ? ["releaseOutside"] : undefined})
     })
@@ -219,6 +218,11 @@
     }
   })
   watch(window, "resize", size)
+  watch(document, "fullscreenchange", () => {
+    write(document.fullscreenElement ? "screenEnter" : "screenExit", target())
+    size()
+    flush()
+  })
   watch(window, "pagehide", () => { write("end", target()); flush() })
   setInterval(() => {
     if (mode && since && performance.now() - since > 400 && performance.now() - lastAt > 400)

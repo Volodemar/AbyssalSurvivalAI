@@ -15,7 +15,7 @@ DIAGNOSTIC = ROOT / "Abyssal Survival AI/Builds/Input/docs"
 LOG = ROOT / "Logs/Input/pointer.jsonl"
 MIME = {"docs.wasm": "application/wasm", "docs.loader.js": "application/javascript",
         "docs.framework.js": "application/javascript", "docs.data": "application/octet-stream"}
-FIELDS = set("n ms type mode zone xy focus visible active lock drift capture buttons frame dt raw first age filtered command look delta aim outside pan returning clutch hover held action flags notes error mark rect view button hitCanvas".split())
+FIELDS = set("n ms type mode phase pointerId zone xy focus visible active lock drift capture buttons frame dt raw first age filtered command look delta aim outside pan returning clutch hover held action flags notes error mark rect view button hitCanvas".split())
 
 
 def value_ok(value):

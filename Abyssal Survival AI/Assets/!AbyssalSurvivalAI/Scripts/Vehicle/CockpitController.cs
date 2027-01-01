@@ -88,19 +88,23 @@ public sealed class CockpitController : MonoBehaviour
         }
         float depth = Mathf.Clamp01(-bathyscaphe.transform.position.y / 120f);
         depthNeedle.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(132f, -132f, depth));
-        var mouse = Mouse.current;
 #if ABYSS_INPUT_TRACE && UNITY_WEBGL && !UNITY_EDITOR
         Vector2 before = new Vector2(cameraYaw, cameraPitch);
         int pressed = 0;
 #endif
         bool locked = DivePointer.Locked;
-        bool pressing = !captured && mouse.leftButton.wasPressedThisFrame;
+        bool free = DivePointer.Free;
+        bool resetEdge = DivePointer.TakeEdgeReset();
+        if (resetEdge)
+            edgeSpeed = Vector2.zero;
+        bool pressing = !captured && DivePointer.Pressed;
+        bool held = DivePointer.Held;
         Vector2 afterPress = pressing ? DivePointer.AfterPress : Vector2.zero;
+        Vector2 afterRelease = !held && (pressing || captured) ? DivePointer.AfterRelease : Vector2.zero;
         Vector2 movement = DivePointer.Turn(1f);
-        bool outside = !locked && DivePointer.Outside;
+        bool outside = free && DivePointer.Outside;
         bool entered = DivePointer.TakeEntry();
-        bool reset = DivePointer.TakeRecenter() || locked && mouse.rightButton.wasPressedThisFrame;
-        bool placing = DivePointer.Placing;
+        bool reset = DivePointer.TakeRecenter();
         Vector2 turn = Vector2.zero;
         if (!Application.isFocused)
             return;
@@ -122,15 +126,15 @@ public sealed class CockpitController : MonoBehaviour
         {
             if (reset)
                 ResetView();
-            else if (!outside && !placing)
+            else if (!outside)
             {
                 if (entered)
                     aim = Vector2.zero;
-                turn = MoveAim(movement - afterPress, locked);
+                turn = MoveAim(movement - afterPress, !free);
             }
         }
 
-        CockpitControl target = outside || placing ? null : FindControl(Pointer);
+        CockpitControl target = outside ? null : FindControl(Pointer);
         if (pressing && target && Available(target.ControlType))
         {
             captured = target;
@@ -147,15 +151,18 @@ public sealed class CockpitController : MonoBehaviour
         if (captured)
         {
             if (IsLever(captured.ControlType))
-                Drag(movement.y / Mathf.Max(1f, DivePointer.ViewSize.y * .25f));
-            if (!mouse.leftButton.isPressed)
+                Drag((movement.y - afterRelease.y) / Mathf.Max(1f, DivePointer.ViewSize.y * .25f));
+            if (!held)
+            {
                 Release();
+                afterPress = afterRelease;
+            }
             else if (!pressing && captured.ControlType is (Ascend or Descend))
                 captured.Press();
         }
-        else if (afterPress != Vector2.zero && !outside && !placing && !reset)
+        if (!captured && afterPress != Vector2.zero && !outside && !reset)
         {
-            turn += MoveAim(afterPress, locked);
+            turn += MoveAim(afterPress, !free);
             target = FindControl(Pointer);
         }
 
@@ -167,7 +174,7 @@ public sealed class CockpitController : MonoBehaviour
         Hint = focus ? Describe(focus.ControlType) : "";
         if (!captured)
         {
-            if (locked)
+            if (locked && !resetEdge)
                 turn = UpdateCamera(aim);
             else
             {
@@ -180,9 +187,9 @@ public sealed class CockpitController : MonoBehaviour
         DivePointer.Record(turn, before,
             new Vector2(Mathf.DeltaAngle(0, actual.y), Mathf.DeltaAngle(0, actual.x)), aim,
             target ? 1 + (int)target.ControlType : 0, captured ? 1 + (int)captured.ControlType : 0, pressed,
-            (mouse.leftButton.wasPressedThisFrame ? 1 : 0) | (mouse.leftButton.isPressed ? 2 : 0) |
+            (pressing ? 1 : 0) | (held ? 2 : 0) |
             (outside ? 4 : 0) | (target && !Available(target.ControlType) ? 8 : 0) |
-            (reset ? 16 : 0) | (entered ? 64 : 0) | (placing ? 128 : 0));
+            (reset ? 16 : 0) | (entered ? 64 : 0));
 #endif
         RefreshInstruments();
     }

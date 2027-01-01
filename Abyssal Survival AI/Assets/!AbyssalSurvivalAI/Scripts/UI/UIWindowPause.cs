@@ -23,9 +23,9 @@ public sealed class UIWindowPause : UIWindow
     private void OnAction()
     {
         if (player.GameOver)
-            player.Restart();
+            StartCoroutine(DivePointer.EnterGame(player.Restart));
         else
-            player.Resume();
+            StartCoroutine(DivePointer.EnterGame(player.Resume, !player.Shopping));
     }
 
     private void OnEnable()

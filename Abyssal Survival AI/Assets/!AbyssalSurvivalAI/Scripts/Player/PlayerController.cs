@@ -280,6 +280,7 @@ public sealed class PlayerController : MonoBehaviour
             bathyscaphe.SaveState();
             SaveState();
         }
+        DivePointer.Windowed();
         GameManager.Instance.ReturnToMenu();
     }
 
@@ -290,7 +291,8 @@ public sealed class PlayerController : MonoBehaviour
             Time.timeScale = 1f;
             AudioListener.pause = false;
         }
-        DivePointer.SetMode(false, true);
+        else
+            DivePointer.SetMode(false, true);
         if (survival != null)
             survival.Died -= OnDeath;
         if (world != null)
