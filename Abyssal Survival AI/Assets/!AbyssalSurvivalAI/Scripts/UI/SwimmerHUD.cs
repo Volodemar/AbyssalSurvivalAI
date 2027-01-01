@@ -21,6 +21,14 @@ public sealed class SwimmerHUD : MonoBehaviour
     [SerializeField] private TMP_Text protection;
     [SerializeField] private TMP_Text modeText;
     [SerializeField] private TMP_Text hint;
+    [SerializeField] private RectTransform focusCard;
+    [SerializeField] private TMP_Text focusKey;
+    [SerializeField] private TMP_Text focusTitle;
+    [SerializeField] private TMP_Text focusDetail;
+    [SerializeField] private Image focusAccent;
+    [SerializeField] private Image focusCap;
+    private Transform lastTarget;
+    private bool opened;
     [SerializeField] private RectTransform helmPointer;
     [SerializeField] private GameObject reticle;
     [SerializeField] private RectTransform marker;
@@ -55,6 +63,8 @@ public sealed class SwimmerHUD : MonoBehaviour
             return;
         if (player.Paused)
         {
+            hull.HighlightEntry(false);
+            focusCard.gameObject.SetActive(false);
             helmPointer.gameObject.SetActive(false);
             ShowSharks(false);
             if (player.GameOver)
@@ -66,7 +76,10 @@ public sealed class SwimmerHUD : MonoBehaviour
         var life = player.Survival;
         bool swimming = player.IsSwimming;
         bool critical = swimming && (life.Oxygen <= 22f || life.Hunger <= 20f);
-        bool hovering = interaction.CurrentTarget || interaction.CurrentModule;
+        bool hovering = swimming && !player.Shopping && (interaction.CurrentTarget || interaction.CurrentModule);
+        bool boarding = swimming && !hovering && player.CanReturn;
+        hull.HighlightEntry(boarding);
+        ShowFocus(hovering || boarding);
         cargo.transform.parent.gameObject.SetActive(swimming);
         oxygenText.transform.parent.gameObject.SetActive(swimming);
         bool free = DivePointer.Free;
@@ -111,12 +124,14 @@ public sealed class SwimmerHUD : MonoBehaviour
             life.Boosting ? "Ускорение   /   O2 ×2" :
             "[SHIFT]   Ускориться";
 
-        string tip = swimming ? "WASD   Плыть      Пробел / Ctrl   Глубина" : "Кухня слева    Карта справа    ПКМ   Центр";
+        string tip = "WASD   Плыть      Пробел / Ctrl   Глубина";
         if (swimming && player.Content.LightOn)
             tip = "Фонарь включён    /    E   Поднять добычу";
         if (swimming && player.Content.StarterChest && !player.Content.StarterChest.IsCollected &&
             Vector3.Distance(player.Content.StarterChest.transform.position, player.Swimmer.transform.position) < 16f)
-            tip = "[W]   К сундуку      [E]   Открыть вблизи";
+            tip = player.Content.StarterChest.Opened ? "[E]   Забрать монеты вблизи" : "[W]   К сундуку      [E]   Открыть вблизи";
+        if (!swimming)
+            tip = modules.HasKeyboard ? "W / S   Ход     A / D   Курс     ПКМ   Центр" : "Пульт WASD слева от рычагов    /    ПКМ   Центр";
         if (!swimming && !string.IsNullOrEmpty(cockpit.Hint))
             tip = cockpit.Hint;
         if (free && (swimming || string.IsNullOrEmpty(cockpit.Hint)))
@@ -124,7 +139,7 @@ public sealed class SwimmerHUD : MonoBehaviour
         if (outside)
             tip = "Верните мышь в игровое поле";
         hint.text = tip;
-        hint.gameObject.SetActive(!swimming || !hovering);
+        hint.transform.parent.gameObject.SetActive(!hovering && !boarding);
 
         string notice = player.Feedback.Message;
         bool alarm = notice.Length > 0 && player.Feedback.IsWarning;
@@ -143,8 +158,58 @@ public sealed class SwimmerHUD : MonoBehaviour
         message.transform.parent.gameObject.SetActive(notice.Length > 0);
         message.text = notice;
         message.color = alarm ? danger : safe;
-        Guide(swimming, hovering, critical || player.SharkNearby);
+        Guide(swimming, hovering || boarding, critical || player.SharkNearby);
         ShowSharks(swimming && !player.Shopping);
+    }
+
+    private void OnDisable()
+    {
+        if (hull)
+            hull.HighlightEntry(false);
+    }
+
+    private void ShowFocus(bool visible)
+    {
+        if (!visible)
+        {
+            focusCard.gameObject.SetActive(false);
+            lastTarget = null;
+            return;
+        }
+
+        var item = interaction.CurrentTarget;
+        var slot = interaction.CurrentModule;
+        bool boarding = !item && !slot;
+        var target = item ? item.transform : slot ? slot.transform : hull.transform;
+        bool open = item && item.Opened;
+        if (lastTarget != target || opened != open || !focusCard.gameObject.activeSelf)
+        {
+            lastTarget = target;
+            opened = open;
+            bool warning = item && item.Dangerous;
+            Color tint = warning ? danger : item && item.ResourceType == ResourceType.Chest ? gold : safe;
+            focusAccent.color = focusCap.color = tint;
+            focusKey.fontSize = boarding ? 21 : 33;
+            focusKey.text = boarding ? "TAB" : warning ? "!" : "E";
+            focusTitle.text = boarding ? "Войти в кабину" : slot ? "Установить модуль" : item.ResourceType switch
+            {
+                ResourceType.Chest => open ? $"Забрать {item.Amount} монет" : "Открыть сундук",
+                ResourceType.Fish => warning ? "Акула" : "Поймать рыбу",
+                ResourceType.Thorns => "Ядовитые шипы",
+                ResourceType.Plant => "Собрать растение",
+                ResourceType.Metal => "Взять металл",
+                ResourceType.Wood => "Взять древесину",
+                ResourceType.Crystal => "Добыть кристаллы",
+                _ => "Изучить схему"
+            };
+            focusDetail.text = boarding ? "Батискаф" : slot ? slot.Definition.DisplayName : warning ?
+                (item.ResourceType == ResourceType.Thorns ? "Опасно при касании" : "Опасно   /   Держите дистанцию") :
+                item.ResourceType == ResourceType.Chest ? (open ? "Сундук открыт" : "Монеты внутри") : item.RewardLabel;
+            focusDetail.color = tint;
+            focusCard.localScale = Vector3.one * .91f;
+            focusCard.gameObject.SetActive(true);
+        }
+        focusCard.localScale = Vector3.MoveTowards(focusCard.localScale, Vector3.one, Time.deltaTime * 1.65f);
     }
 
     private void Guide(bool swimming, bool hovering, bool urgent)
@@ -163,7 +228,7 @@ public sealed class SwimmerHUD : MonoBehaviour
         if (!urgent && target && !target.IsCollected && (target.transform.position - eye).sqrMagnitude < (modules.ScanActive ? 12100f : 625f))
         {
             point = target.transform.position + Vector3.up * 0.54f;
-            title = "СУНДУК";
+            title = target.Opened ? "МОНЕТЫ" : "СУНДУК";
             color = gold;
         }
         else if (!urgent && swimming && player.DistanceToBathyscaphe < 12f)

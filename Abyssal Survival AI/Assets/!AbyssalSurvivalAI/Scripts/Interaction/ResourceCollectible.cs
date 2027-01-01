@@ -10,7 +10,8 @@ public enum ResourceType
     Crystal,
     FieldPlan,
     BoostPlan,
-    AirPlan
+    AirPlan,
+    Thorns
 }
 
 [RequireComponent(typeof(Collider))]
@@ -19,7 +20,12 @@ public sealed class ResourceCollectible : MonoBehaviour
     [SerializeField] private Collider targetCollider;
     [SerializeField] private ChestController chest;
 
-    private Vector3 initialScale;
+    private static readonly int Focus = Shader.PropertyToID("_Focus");
+    private Renderer[] surfaces;
+    private MaterialPropertyBlock block;
+    public bool Dangerous { get; private set; }
+    public bool Opened => chest && chest.IsOpen;
+    public bool CanTake => !collected && !Dangerous && (!chest || chest.HasGold);
     private bool collected;
     private bool hovered;
 
@@ -44,43 +50,61 @@ public sealed class ResourceCollectible : MonoBehaviour
         ResourceId = id;
         ResourceType = type;
         Amount = amount;
-        initialScale = transform.localScale;
+        Dangerous = type == ResourceType.Thorns || type == ResourceType.Fish && TryGetComponent<FishController>(out var fish) && fish.IsPredator;
         collected = false;
         gameObject.SetActive(true);
         if (targetCollider == null)
             targetCollider = GetComponent<Collider>();
         targetCollider.enabled = true;
         if (wasCollected)
-            MarkCollected(true);
+            MarkCollected();
+        else if (chest && GameManager.Instance && GameManager.Instance.GameData.IsChestOpen(id))
+            chest.Open(true);
+    }
+
+    public bool OpenChest()
+    {
+        if (!chest || collected || Opened)
+            return false;
+        chest.Open(false);
+        if (GameManager.Instance)
+            GameManager.Instance.GameData.OpenChest(ResourceId);
+        return true;
     }
 
     public bool Collect()
     {
-        if (collected)
+        if (!CanTake)
             return false;
-
-        MarkCollected(false);
+        MarkCollected();
         return true;
     }
 
     public void SetHovered(bool value)
     {
-        if (collected)
+        if (collected || hovered == value)
             return;
-
         hovered = value;
-        transform.localScale = initialScale * (hovered ? 1.08f : 1f);
+        surfaces ??= GetComponentsInChildren<Renderer>(true);
+        block ??= new MaterialPropertyBlock();
+        foreach (var surface in surfaces)
+        {
+            if (!surface || surface is ParticleSystemRenderer)
+                continue;
+            surface.GetPropertyBlock(block);
+            block.SetFloat(Focus, !value ? 0f : Dangerous ? -1f : chest ? 2f : 1f);
+            surface.SetPropertyBlock(block);
+        }
     }
 
-    private void MarkCollected(bool restoring)
+    private void MarkCollected()
     {
+        SetHovered(false);
         collected = true;
-        hovered = false;
-        transform.localScale = initialScale;
         if (targetCollider != null)
             targetCollider.enabled = false;
         if (chest != null)
-            chest.Open(restoring);
+            chest.Empty();
         else
             gameObject.SetActive(false);
     }
@@ -89,6 +113,5 @@ public sealed class ResourceCollectible : MonoBehaviour
     {
         if (targetCollider == null)
             targetCollider = GetComponent<Collider>();
-        initialScale = transform.localScale;
     }
 }

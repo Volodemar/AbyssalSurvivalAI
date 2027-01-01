@@ -4,7 +4,7 @@
   const session = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
   const title = document.title
   const controls = ["", "LeftMotor", "RightMotor", "Stop", "Cook", "Eat", "Ascend", "Descend",
-                    "Scan", "Sonar", "Cruise", "Higher", "Lower", "DiveSuit"]
+                    "Scan", "Sonar", "Cruise", "Higher", "Lower", "DiveSuit", "Keypad"]
   const round = n => Math.round(n * 1000) / 1000
   const started = Date.now() - performance.now()
   let sequence = 0, mode = 0, state, last, lastAt = 0, lastWritten = 0, pendingClick = 0

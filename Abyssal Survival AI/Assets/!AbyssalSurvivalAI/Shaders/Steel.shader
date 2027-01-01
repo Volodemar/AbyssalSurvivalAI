@@ -11,15 +11,19 @@ Shader "Abyss/Steel"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             half _Highlight;
             float _Coins;
+            half4 _Keys;
             struct V { float4 pos:SV_POSITION; float3 p:TEXCOORD0; float3 local:TEXCOORD1; float3 n:TEXCOORD2; half4 c:COLOR; };
             V Vert(float3 pos:POSITION, float3 normal:NORMAL, half4 color:COLOR)
             {
                 V o;
                 o.local=pos;
+                half key = pos.z > 0 ? _Keys.x : pos.x < -.064 ? _Keys.y : pos.x > .064 ? _Keys.w : _Keys.z;
+                pos.y -= .012 * key * step(.078, pos.y);
                 o.p=TransformObjectToWorld(pos);
                 o.pos=TransformWorldToHClip(o.p);
                 o.n=TransformObjectToWorldNormal(normal);
                 o.c=color;
+                o.c.rgb=lerp(o.c.rgb,half3(.24,1,.85),key*step(.078,o.local.y)*.65);
                 return o;
             }
             half4 Frag(V i):SV_Target

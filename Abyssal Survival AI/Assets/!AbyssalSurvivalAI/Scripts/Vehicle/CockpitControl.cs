@@ -2,7 +2,7 @@ using UnityEngine;
 
 public enum CockpitControlType
 {
-    LeftMotor, RightMotor, Stop, Cook, Eat, Ascend, Descend, Scan, Sonar, Cruise, Higher, Lower, DiveSuit
+    LeftMotor, RightMotor, Stop, Cook, Eat, Ascend, Descend, Scan, Sonar, Cruise, Higher, Lower, DiveSuit, Keypad
 }
 
 [RequireComponent(typeof(Collider))]
@@ -12,6 +12,7 @@ public sealed class CockpitControl : MonoBehaviour
     [SerializeField] private Renderer targetRenderer;
     [SerializeField] private Transform keycap;
 
+    private ModuleSlot socket;
     private Quaternion initialRotation;
     private Vector3 initialPosition;
     private MaterialPropertyBlock block;
@@ -32,6 +33,8 @@ public sealed class CockpitControl : MonoBehaviour
         if (initialized)
             return;
         block = new MaterialPropertyBlock();
+        if (controlType == CockpitControlType.Keypad)
+            socket = GetComponent<ModuleSlot>();
         HitArea = GetComponent<Collider>();
         initialRotation = transform.localRotation;
         initialPosition = keycap ? keycap.localPosition : transform.localPosition;
@@ -44,6 +47,11 @@ public sealed class CockpitControl : MonoBehaviour
         if (tint == lastTint)
             return;
         lastTint = tint;
+        if (socket)
+        {
+            socket.SetHovered(hover);
+            return;
+        }
         targetRenderer.GetPropertyBlock(block);
         if (controlType is CockpitControlType.Cruise or CockpitControlType.DiveSuit)
             block.SetFloat("_Highlight", hover ? (controlType == CockpitControlType.DiveSuit ? .17f : 1f) : 0f);
@@ -59,6 +67,14 @@ public sealed class CockpitControl : MonoBehaviour
                 } : new Color(.53f, .58f, .58f));
         else
             block.SetColor("_EmissionColor", hover ? new Color(0.16f, 0.29f, 0.28f) : Color.black);
+        targetRenderer.SetPropertyBlock(block);
+    }
+
+    public void SetKeys(int throttle, int steer)
+    {
+        targetRenderer.GetPropertyBlock(block);
+        block.SetVector("_Keys", new Vector4(throttle > 0 ? 1 : 0, steer < 0 ? 1 : 0,
+            throttle < 0 ? 1 : 0, steer > 0 ? 1 : 0));
         targetRenderer.SetPropertyBlock(block);
     }
 

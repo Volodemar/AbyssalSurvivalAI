@@ -21,6 +21,7 @@ public sealed class ModuleController : MonoBehaviour
     private string sonarStatus;
 
     public bool IsInitialized { get; private set; }
+    public bool HasKeyboard => IsPurchased("helm");
     public bool HasVerticalModule => IsPurchased("vertical");
     public bool HasScannerModule => IsPurchased("scanner");
     public bool HasSonarModule => IsPurchased("sonar");
@@ -35,7 +36,7 @@ public sealed class ModuleController : MonoBehaviour
         float score = float.MaxValue;
         foreach (var slot in slots)
         {
-            if (slot.IsPurchased)
+            if (slot.IsPurchased || slot.Definition.Interior)
                 continue;
             float distance = (slot.AimPoint(eye) - eye).sqrMagnitude;
             if (!player.Survival.CanInstall(slot.Definition) || distance >= score)
@@ -74,7 +75,8 @@ public sealed class ModuleController : MonoBehaviour
 
     public void OpenPurchase(ModuleSlot slot)
     {
-        if (!IsInitialized || !player.IsSwimming || player.Paused || player.Shopping || slot == null || slot.IsPurchased)
+        if (!IsInitialized || player.InputBlocked || player.GameOver || player.Shopping || slot == null || slot.IsPurchased ||
+            slot.Definition.Interior == player.IsSwimming)
             return;
 
         current = slot;
@@ -124,7 +126,7 @@ public sealed class ModuleController : MonoBehaviour
         ScanTarget = null;
         foreach (ResourceCollectible resource in player.Content.Resources())
         {
-            if (resource.IsCollected)
+            if (resource.IsCollected || resource.Dangerous)
                 continue;
 
             float distance = Vector3.Distance(resource.transform.position, bathyscaphe.transform.position);

@@ -175,6 +175,8 @@ GameObject:
   - component: {fileID: 7349614717383745749}
   - component: {fileID: 8603541251293733141}
   - component: {fileID: 2357422415014072697}
+  - component: {fileID: 8811487076412803870}
+  - component: {fileID: 2473010711195940586}
   m_Layer: 0
   m_Name: Venom1
   m_TagString: Untagged
@@ -254,6 +256,41 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &8811487076412803870
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3589620668036729781}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 3.0604596, y: 2.244612, z: 3.0828834}
+  m_Center: {x: -0.022510946, y: 1.1176666, z: 0.0000052452087}
+--- !u!114 &2473010711195940586
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3589620668036729781}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69c1102499ea909e886a57c5de8a823a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResourceCollectible
+  targetCollider: {fileID: 0}
+  chest: {fileID: 0}
 --- !u!1 &4343006712409600738
 GameObject:
   m_ObjectHideFlags: 0
@@ -396,6 +433,8 @@ GameObject:
   - component: {fileID: 517715863851274239}
   - component: {fileID: 3163223845385641265}
   - component: {fileID: 922412393442142270}
+  - component: {fileID: 6622095288185644501}
+  - component: {fileID: 6205693008856402131}
   m_Layer: 0
   m_Name: Venom0
   m_TagString: Untagged
@@ -475,6 +514,41 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &6622095288185644501
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4587878435596931692}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 3.0604596, y: 2.244612, z: 3.0828834}
+  m_Center: {x: -0.022510946, y: 1.1176666, z: 0.0000052452087}
+--- !u!114 &6205693008856402131
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4587878435596931692}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69c1102499ea909e886a57c5de8a823a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResourceCollectible
+  targetCollider: {fileID: 0}
+  chest: {fileID: 0}
 --- !u!1 &5396558474532367722
 GameObject:
   m_ObjectHideFlags: 0
@@ -486,6 +560,8 @@ GameObject:
   - component: {fileID: 5904488414920284578}
   - component: {fileID: 9141393376991701275}
   - component: {fileID: 987169058448134042}
+  - component: {fileID: 1828712408668771126}
+  - component: {fileID: 486538888992462878}
   m_Layer: 0
   m_Name: Venom2
   m_TagString: Untagged
@@ -565,6 +641,41 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &1828712408668771126
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5396558474532367722}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 3.0604596, y: 2.244612, z: 3.0828834}
+  m_Center: {x: -0.022510946, y: 1.1176666, z: 0.0000052452087}
+--- !u!114 &486538888992462878
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5396558474532367722}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69c1102499ea909e886a57c5de8a823a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResourceCollectible
+  targetCollider: {fileID: 0}
+  chest: {fileID: 0}
 --- !u!1 &6687320993047479742
 GameObject:
   m_ObjectHideFlags: 0

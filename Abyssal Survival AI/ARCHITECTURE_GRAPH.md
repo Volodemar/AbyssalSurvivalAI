@@ -1,6 +1,6 @@
 # ARCHITECTURE_GRAPH
 
-> Сгенерировано: 2026-12-27T00:32:56
+> Сгенерировано: 2027-01-01T16:04:53
 > Скрипт: script_graph.py v1.0.0
 > Проект — Abyssal Survival AI
 
@@ -8,15 +8,15 @@
 
 ## Сводка
 
-- Классов: **49**
+- Классов: **50**
   - MonoBehaviour: 28
-  - Plain: 15
+  - Plain: 16
   - ScriptableObject: 5
   - Editor: 1
 - Интерфейсов: **0**
 - Структур: **3**
 - Сцен (.unity): **4**
-- Префабов с пользовательскими скриптами: **40** из 53
+- Префабов с пользовательскими скриптами: **40** из 54
 - Полей `[Inject]`: **0**
 - Синглтонов (`static Instance`): **1**
 - Шейдеров: **28** (22 .shader, 2 .hlsl, 0 .compute, 4 .shadergraph)
@@ -25,12 +25,12 @@
 
 Подсчёт файлов по top-level папкам `Assets/`. Колонки: cs, shader+hlsl, prefab, unity, asset, mat, всего.
 
-- `Assets/!AbyssalSurvivalAI/` — cs:44 sh:9 prefab:53 unity:3 asset:22 mat:37 всего:168
-  - `Assets/!AbyssalSurvivalAI/Editor/` — cs:6 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:6
+- `Assets/!AbyssalSurvivalAI/` — cs:45 sh:9 prefab:54 unity:3 asset:23 mat:37 всего:171
+  - `Assets/!AbyssalSurvivalAI/Editor/` — cs:7 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:7
   - `Assets/!AbyssalSurvivalAI/Materials/` — cs:0 sh:0 prefab:0 unity:0 asset:0 mat:36 всего:36
-  - `Assets/!AbyssalSurvivalAI/Prefabs/` — cs:0 sh:0 prefab:53 unity:0 asset:0 mat:0 всего:53
+  - `Assets/!AbyssalSurvivalAI/Prefabs/` — cs:0 sh:0 prefab:54 unity:0 asset:0 mat:0 всего:54
   - `Assets/!AbyssalSurvivalAI/Scripts/` — cs:38 sh:0 prefab:0 unity:0 asset:0 mat:0 всего:38
-  - `Assets/!AbyssalSurvivalAI/Settings/` — cs:0 sh:0 prefab:0 unity:0 asset:22 mat:1 всего:23
+  - `Assets/!AbyssalSurvivalAI/Settings/` — cs:0 sh:0 prefab:0 unity:0 asset:23 mat:1 всего:24
   - `Assets/!AbyssalSurvivalAI/Shaders/` — cs:0 sh:9 prefab:0 unity:0 asset:0 mat:0 всего:9
 - `Assets/Readme.asset/` — cs:0 sh:0 prefab:0 unity:0 asset:1 mat:0 всего:1
 - `Assets/Scenes/` — cs:0 sh:0 prefab:0 unity:1 asset:0 mat:0 всего:1
@@ -78,11 +78,11 @@
 
 - **ResourceCollectible** — 28 (префабов×28)
 - **FishController** — 16 (static×1, префабов×15)
-- **GameManager** — 12 (`.Instance`×11, сцен×1)
+- **GameManager** — 13 (`.Instance`×12, сцен×1)
 - **SurveySite** — 11 (префабов×11)
-- **GameData** — 8 (static×8)
+- **GameData** — 9 (static×9)
+- **DivePointer** — 6 (static×6)
 - **SaveService** — 4 (static×4)
-- **DivePointer** — 4 (static×4)
 - **SceneLoader** — 3 (static×2, сцен×1)
 - **ReefSchool** — 3 (префабов×3)
 - **UIManager** — 2 (сцен×2)
@@ -95,12 +95,12 @@
 - **CockpitController** — 2 (сцен×1, префабов×1)
 - **BathyscapheController** — 2 (сцен×1, префабов×1)
 - **SceneNames** — 1 (static×1)
+- **AbyssalSites** — 1 (static×1)
 - **WorldController** — 1 (сцен×1)
 - **WorldContentGenerator** — 1 (сцен×1)
 - **SwimmerController** — 1 (сцен×1)
 - **SurvivalController** — 1 (сцен×1)
 - **PlayerController** — 1 (сцен×1)
-- **LevelController** — 1 (сцен×1)
 
 ## Иерархия наследования
 
@@ -146,14 +146,14 @@
 - *Editor* (внешний)
   - ReadmeEditor
 
-**Классы без базы и без наследников (15):** AbyssalBuild, AbyssalChecks, AbyssalDiveKit, AbyssalReefs, AbyssalSites, AbyssalTextures, DivePointer, GameData, Layout, Rock, SaveGameData, SaveService, SceneNames, Section, SurveyGrid
+**Классы без базы и без наследников (16):** AbyssalBuild, AbyssalChecks, AbyssalDiveKit, AbyssalReefs, AbyssalRefit, AbyssalSites, AbyssalTextures, DivePointer, GameData, Layout, Rock, SaveGameData, SaveService, SceneNames, Section, SurveyGrid
 
 ## Менеджеры, контроллеры, системы, сервисы
 
 Авто-выборка по суффиксам имени (`*Manager`, `*Controller`, `*System`, `*Service`). Часто отражают «ролевую» архитектуру проекта независимо от количества входящих ссылок.
 
 ### *Manager (2)
-- **GameManager** (`Assets/!AbyssalSurvivalAI/Scripts/Application/GameManager.cs`) — instance×11, сцен×1
+- **GameManager** (`Assets/!AbyssalSurvivalAI/Scripts/Application/GameManager.cs`) — instance×12, сцен×1
 - **UIManager** (`Assets/!AbyssalSurvivalAI/Scripts/UI/UIManager.cs`) — сцен×2
 
 ### *Controller (11)
@@ -176,15 +176,15 @@
 
 Классы к которым обращаются как `Class.Member` (не `.Instance`, не `[Inject]`). Типично — `EventManager`, статические утилиты, контейнеры данных, message-bus.
 
-- **GameData** ← 8: BathyscapheController, DepthChart, ModuleController, PlayerController, SurveySite, SurvivalController, WorldContentGenerator, WorldController
+- **GameData** ← 9: BathyscapheController, DepthChart, ModuleController, PlayerController, ResourceCollectible, SurveySite, SurvivalController, WorldContentGenerator и ещё 1
+- **DivePointer** ← 6: CockpitController, PlayerController, SwimmerController, SwimmerHUD, UIWindowMainMenu, UIWindowPause
 - **SaveService** ← 4: BathyscapheController, GameManager, PlayerController, WorldController
-- **DivePointer** ← 4: CockpitController, PlayerController, SwimmerController, SwimmerHUD
 - **SceneLoader** ← 2: GameManager, LevelController
 
 ## Синглтоны и доступ через `.Instance`
 
 ### Объявленные `static Instance`:
-- **GameManager** ← 11 потребителей: AbyssalChecks, BathyscapheController, DepthChart, LevelController, ModuleController, PlayerController, SurveySite, SurvivalController и ещё 3
+- **GameManager** ← 12 потребителей: AbyssalChecks, BathyscapheController, DepthChart, LevelController, ModuleController, PlayerController, ResourceCollectible, SurveySite и ещё 4
 
 ### Доступ через `.Instance` без явного объявления:
 (унаследованная Instance, MonoBehaviour-singleton-template, или статический контейнер)
@@ -232,5 +232,6 @@ Editor/Tests папки исключены.
 
 ## Большие файлы (> 500 строк)
 
-- `Assets/!AbyssalSurvivalAI/Editor/AbyssalChecks.cs` — 813 строк (главный класс: AbyssalChecks)
-- `Assets/!AbyssalSurvivalAI/Scripts/World/WorldContentGenerator.cs` — 645 строк (главный класс: WorldContentGenerator)
+- `Assets/!AbyssalSurvivalAI/Editor/AbyssalChecks.cs` — 983 строк (главный класс: AbyssalChecks)
+- `Assets/!AbyssalSurvivalAI/Scripts/World/WorldContentGenerator.cs` — 683 строк (главный класс: WorldContentGenerator)
+- `Assets/!AbyssalSurvivalAI/Scripts/Vehicle/CockpitController.cs` — 506 строк (главный класс: CockpitController)

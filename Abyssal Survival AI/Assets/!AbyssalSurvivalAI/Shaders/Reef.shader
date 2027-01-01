@@ -6,6 +6,8 @@ Shader "Abyss/Reef"
         _Motion("Current", Float)=0
         _Glow("Light", Float)=0
         _Rock("Rock", Float)=0
+        _Growth("Growth", Float)=0
+        _Focus("Focus", Float)=0
         _Wreck("Wreck", Float)=0
     }
     SubShader
@@ -25,8 +27,12 @@ Shader "Abyss/Reef"
                 half _Motion;
                 half _Glow;
                 half _Rock;
+                half _Growth;
+                half _Focus;
                 half _Wreck;
             CBUFFER_END
+            float4x4 _HullSpace;
+            float3 _HullExtent;
             struct A { float3 pos:POSITION; float3 normal:NORMAL; half4 color:COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct V { float4 pos:SV_POSITION; float3 p:TEXCOORD0; half3 color:COLOR; half3 n:TEXCOORD1; };
             V Vert(A i)
@@ -35,6 +41,20 @@ Shader "Abyss/Reef"
                 V o;
                 o.p=TransformObjectToWorld(i.pos);
                 o.p.x+=_Motion*max(0,i.pos.y)*sin(_Time.y*1.25+o.p.z*.62831853+i.pos.y*.78);
+                if (_Growth > .5 && _HullExtent.x > 0)
+                {
+                    float3 local=mul(_HullSpace,float4(o.p,1)).xyz;
+                    float3 gap=abs(local)-_HullExtent;
+                    float press=1-smoothstep(-.4,.75,max(max(gap.x,gap.z),gap.y));
+                    float bend=press*saturate(i.pos.y*1.3);
+                    float3 push=float3(0,-max(0,_HullExtent.y+local.y+.09),0);
+                    if (_Motion > .001)
+                    {
+                        float2 sideways=normalize(local.xz+float2(.001,.001));
+                        push.xz=sideways*min(1.05,max(0,.68-max(gap.x,gap.z)));
+                    }
+                    o.p+=mul(push*bend,(float3x3)_HullSpace);
+                }
                 o.pos=TransformWorldToHClip(o.p);
                 o.n=TransformObjectToWorldNormal(i.normal);
                 o.color=pow(max(i.color.rgb,0.001),2.1)*_BaseColor.rgb;
@@ -51,6 +71,11 @@ Shader "Abyss/Reef"
             }
             half4 Frag(V i, FRONT_FACE_TYPE face:FRONT_FACE_SEMANTIC):SV_Target
             {
+                if (_Growth > .5 && _HullExtent.x > 0)
+                {
+                    float3 gap=abs(mul(_HullSpace,float4(i.p,1)).xyz)-_HullExtent;
+                    clip(max(gap.x,max(gap.z,gap.y)));
+                }
                 half3 n = normalize(i.n)*IS_FRONT_VFACE(face,1,-1);
                 half3 d = normalize(_WorldSpaceCameraPos-i.p);
                 half l = saturate(dot(n,half3(-.32,.82,.46)));
@@ -74,7 +99,15 @@ Shader "Abyss/Reef"
                     color += i.color*smoothstep(.72,.93,i.color.g)*(.75+.19*sin(_Time.y*2));
                 }
                 color += half3(.031,.076,.099)*rim + l*Caustic(i.p.xz+i.p.y*.22)*half3(.11,.18,.16);
-                return half4(Submerge(color,i.p),1);
+                color=Submerge(color,i.p);
+                if (abs(_Focus) > .5)
+                {
+                    half3 hue=_Focus < 0 ? half3(1,.095,.044) : _Focus > 1.5 ? half3(1,.56,.11) : half3(.12,.98,.85);
+                    half sweep=pow(saturate(cos(i.p.y*3.1-_Time.y*3.6)),12);
+                    half contour=smoothstep(.15,.83,1-abs(dot(n,d)));
+                    color+=hue*(.085+.54*contour+.095*sweep);
+                }
+                return half4(color,1);
             }
             ENDHLSL
         }

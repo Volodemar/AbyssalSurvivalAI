@@ -33,6 +33,7 @@ public sealed class ModuleDefinition : ScriptableObject
     };
 
     public string Id => id;
+    public bool Interior => id == "helm";
     public string DisplayName => displayName;
     public string Description => description;
     public int Cost => cost;

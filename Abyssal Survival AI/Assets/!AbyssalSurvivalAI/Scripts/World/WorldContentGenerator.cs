@@ -42,6 +42,7 @@ public sealed class WorldContentGenerator : MonoBehaviour
     private readonly Dictionary<Cell, GameObject> plants = new Dictionary<Cell, GameObject>();
     private readonly Dictionary<Cell, GameObject> fishes = new Dictionary<Cell, GameObject>();
     private readonly Dictionary<Cell, GameObject> chests = new Dictionary<Cell, GameObject>();
+    private readonly Collider[] obstacles = new Collider[32];
     private readonly HashSet<Cell> desiredCells = new HashSet<Cell>();
     private readonly List<Cell> removedCells = new List<Cell>();
     private readonly Dictionary<Cell, GameObject> patrols = new();
@@ -119,9 +120,11 @@ public sealed class WorldContentGenerator : MonoBehaviour
     private void Rebuild()
     {
         RebuildReefs();
+        Physics.SyncTransforms();
+        RebuildChests();
+        Physics.SyncTransforms();
         RebuildPlants();
         RebuildFishes();
-        RebuildChests();
         lastCenter = Vector2.positiveInfinity;
     }
 
@@ -362,6 +365,39 @@ public sealed class WorldContentGenerator : MonoBehaviour
         return Mathf.Abs(p.x) > world.ContentRadius || Mathf.Abs(p.z) > world.ContentRadius;
     }
 
+    private void PlaceLoot(GameObject item, bool plant)
+    {
+        float lift = plant ? .02f : .04f;
+        var box = item.GetComponent<BoxCollider>();
+        Vector3 offset = item.transform.TransformVector(box.center);
+        Vector3 half = Vector3.Scale(box.size, item.transform.lossyScale) * .5f;
+        Vector3 clearance = plant ? new Vector3(.65f,.2f,.65f) : Vector3.one * .18f;
+        Vector3 origin = item.transform.position;
+        Vector3 point = origin;
+        for (int step = 0; step <= 64; step++)
+        {
+            if (step > 0)
+            {
+                float angle = step * 2.399963f;
+                point = origin + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (2.1f * Mathf.Sqrt(step));
+                if (Outside(point) || world.Survey.Reserved(new Vector2(point.x, point.z) + world.WorldOffset, 17))
+                    continue;
+                point.y = world.SampleSurfaceHeight(point) + lift;
+            }
+            int count = Physics.OverlapBoxNonAlloc(point + offset, half + clearance, obstacles,
+                item.transform.rotation, ~0, QueryTriggerInteraction.Ignore);
+            bool blocked = count == obstacles.Length;
+            for (int i = 0; i < count && !blocked; i++)
+                blocked = obstacles[i].name == "RockVolumes" ||
+                          (plant && obstacles[i].GetComponentInParent<ChestController>());
+            if (!blocked)
+            {
+                item.transform.position = point;
+                return;
+            }
+        }
+    }
+
     private void RebuildPlants()
     {
         desiredCells.Clear();
@@ -582,6 +618,8 @@ public sealed class WorldContentGenerator : MonoBehaviour
         }
 
         bool wasCollected = GameManager.Instance != null && GameManager.Instance.GameData.IsResourceCollected(id);
+        if (type is ResourceType.Chest or ResourceType.Plant)
+            PlaceLoot(instance, type == ResourceType.Plant);
         resource.Configure(id, type, amount, wasCollected);
     }
 

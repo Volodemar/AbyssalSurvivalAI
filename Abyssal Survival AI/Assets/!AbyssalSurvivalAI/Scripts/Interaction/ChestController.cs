@@ -20,6 +20,15 @@ public sealed class ChestController : MonoBehaviour
         enabled = false;
     }
 
+    public bool HasGold => IsOpen && gold.activeSelf;
+
+    public void Empty()
+    {
+        if (!IsOpen)
+            Open(true);
+        gold.SetActive(false);
+    }
+
     public void Open(bool immediate)
     {
         IsOpen = true;

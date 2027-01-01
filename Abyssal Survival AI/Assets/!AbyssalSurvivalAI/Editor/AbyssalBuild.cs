@@ -67,7 +67,7 @@ public static class AbyssalBuild
                             controls.Single(c => c.ControlType == CockpitControlType.DiveSuit).GetComponent<Renderer>(),
                             "Проверьте скафандр и отсутствие дублирующих приборов.");
                     var slots = components.OfType<ModuleSlot>().ToArray();
-                    Require(slots.Length == 9 && slots.All(s => s.Definition && s.Definition.Prefab) &&
+                    Require(slots.Length == 10 && slots.Count(s => s.Definition.Interior && s.Definition.Cost == 15) == 1 && slots.All(s => s.Definition && s.Definition.Prefab) &&
                                 slots.Select(s => s.Definition.Id).Distinct().Count() == slots.Length,
                             "Проверьте слоты модулей.");
                 }

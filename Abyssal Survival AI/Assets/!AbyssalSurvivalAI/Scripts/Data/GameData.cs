@@ -90,6 +90,14 @@ public sealed class GameData
         Current.hunger = hunger;
     }
 
+    public bool IsChestOpen(string id) => IsResourceCollected(id) || Current.openedChests.Contains(id);
+
+    public void OpenChest(string id)
+    {
+        if (!IsChestOpen(id))
+            Current.openedChests.Add(id);
+    }
+
     public bool IsResourceCollected(string resourceId)
     {
         return Current.collectedResources.Contains(resourceId);
@@ -97,6 +105,7 @@ public sealed class GameData
 
     public void MarkResourceCollected(string resourceId)
     {
+        Current.openedChests.Remove(resourceId);
         if (!Current.collectedResources.Contains(resourceId))
             Current.collectedResources.Add(resourceId);
     }
@@ -127,6 +136,7 @@ public sealed class GameData
                 loaded.collectedResources = new List<string>();
             if (loaded.purchasedModules == null)
                 loaded.purchasedModules = new List<string>();
+            loaded.openedChests ??= new List<string>();
             loaded.discoveries ??= new List<Vector2Int>();
             Current = loaded;
             return true;

@@ -6,6 +6,7 @@ FBX уже лежат в Unity. Повторный экспорт нужен п�
 |---|---|---|
 | `Cockpit/generate_cockpit.py` | BathyscapheCockpit.fbx, рядом с исходником обновляются .blend и рендер из кресла | [Кабина](../skills/unity-cockpit-modeling/SKILL.md) |
 | `World/generate_modules.py` | Modules, шесть внешних моделей, Station и Instruments | [Оборудование](../skills/unity-bathyscaphe-modules/SKILL.md) |
+| `World/generate_helm.py` | Modules/HelmBase и HelmModule, основание и внутренний модуль WASD | [Оборудование](../skills/unity-bathyscaphe-modules/SKILL.md) |
 | `World/generate_suit.py` | Modules/SuitStand.fbx, крепление SuitRack и отдельный скафандр Suit | [Кабина](../skills/unity-cockpit-modeling/SKILL.md) |
 | `World/generate_bridge.py` | Modules/Bridge, угловые секции консоли, крепления, приборы и стрелки | [Кабина](../skills/unity-cockpit-modeling/SKILL.md) |
 | `World/generate_world_content.py` | World, четыре растения, три группы рифов, три донных сада, Shoal и описание твёрдых объёмов ReefVolumes.json | [Мир](../skills/unity-world-content/SKILL.md) |

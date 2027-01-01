@@ -18,6 +18,7 @@ public sealed class SurveySite : MonoBehaviour
                 "Cipher" when point.Kind == SiteKind.Tank => ResourceType.FieldPlan,
                 "Cipher" when point.Kind == SiteKind.Helicopter => ResourceType.BoostPlan,
                 "Cipher" => ResourceType.AirPlan,
+                _ when item.name.StartsWith("Venom") => ResourceType.Thorns,
                 _ when point.Ruins => ResourceType.Plant,
                 _ when item.name.StartsWith("Wood") => ResourceType.Wood,
                 _ when item.name.StartsWith("Metal") => ResourceType.Metal,

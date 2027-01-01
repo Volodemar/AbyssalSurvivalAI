@@ -25,9 +25,12 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _Focus: 0
     - _Glow: 0
+    - _Growth: 1
     - _Motion: 0
     - _Rock: 0
+    - _Wreck: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []

@@ -14,7 +14,12 @@ public sealed class BathyscapheController : MonoBehaviour
     [SerializeField] private float maximumVerticalSpeed = 3f;
     [SerializeField] private float autosaveInterval = 5f;
 
-    private Collider hull;
+    [SerializeField] private Renderer outerHull;
+    private BoxCollider hull;
+    private bool highlighted;
+    private MaterialPropertyBlock boarding;
+    private static readonly int HullSpace = Shader.PropertyToID("_HullSpace");
+    private static readonly int HullExtent = Shader.PropertyToID("_HullExtent");
     private float nextSaveTime;
     private float baseAcceleration;
     private float baseMaximumSpeed;
@@ -48,7 +53,7 @@ public sealed class BathyscapheController : MonoBehaviour
 
     public void Initialize()
     {
-        hull = GetComponent<Collider>();
+        hull = GetComponent<BoxCollider>();
         baseAcceleration = acceleration;
         baseMaximumSpeed = maximumSpeed;
         baseTurnAcceleration = turnAcceleration;
@@ -92,7 +97,7 @@ public sealed class BathyscapheController : MonoBehaviour
         if ((point - transform.position).sqrMagnitude > 144f)
             return point;
         Vector3 p = transform.InverseTransformPoint(point);
-        Vector3 limits = ((BoxCollider)hull).size * .5f + Vector3.one * clearance;
+        Vector3 limits = hull.size * .5f + Vector3.one * clearance;
         Vector3 room = limits - new Vector3(Mathf.Abs(p.x), Mathf.Abs(p.y), Mathf.Abs(p.z));
         if (room.x <= 0f || room.y <= 0f || room.z <= 0f)
             return point;
@@ -102,6 +107,20 @@ public sealed class BathyscapheController : MonoBehaviour
         away[axis] = sign;
         away = transform.TransformDirection(away);
         return transform.TransformPoint(p);
+    }
+
+    public void HighlightEntry(bool value)
+    {
+        if (highlighted == value || !outerHull)
+            return;
+        highlighted = value;
+        if (value)
+        {
+            boarding ??= new MaterialPropertyBlock();
+            boarding.SetColor("_EmissionColor", new Color(.035f, .18f, .16f));
+        }
+        outerHull.SetPropertyBlock(value ? boarding : null);
+        Shader.SetGlobalFloat("_BoardFocus", value ? 1f : 0f);
     }
 
     public bool InSight(Transform eye)
@@ -123,7 +142,7 @@ public sealed class BathyscapheController : MonoBehaviour
             return center.y;
 
         float highest = world.SampleSurfaceHeight(center);
-        Vector3 half = ((BoxCollider)hull).size * .5f;
+        Vector3 half = hull.size * .5f;
         Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
         for (int x = -1; x <= 1; x += 2)
         {
@@ -147,6 +166,13 @@ public sealed class BathyscapheController : MonoBehaviour
     {
         leftPower = left ? Mathf.Clamp01(power) : Cruise;
         rightPower = left ? Cruise : Mathf.Clamp01(power);
+        isBraking = false;
+    }
+
+    public void SteerByKeys(int direction)
+    {
+        leftPower = Mathf.Clamp01(Cruise + direction * .55f);
+        rightPower = Mathf.Clamp01(Cruise - direction * .55f);
         isBraking = false;
     }
 
@@ -221,6 +247,14 @@ public sealed class BathyscapheController : MonoBehaviour
             SaveState();
     }
 
+    private void LateUpdate()
+    {
+        if (!IsInitialized)
+            return;
+        Shader.SetGlobalMatrix(HullSpace, Matrix4x4.Translate(-hull.center) * transform.worldToLocalMatrix);
+        Shader.SetGlobalVector(HullExtent, hull.size * .5f + new Vector3(.15f,.34f,.16f));
+    }
+
     private void FixedUpdate()
     {
         if (!IsInitialized)
@@ -285,6 +319,8 @@ public sealed class BathyscapheController : MonoBehaviour
 
     private void OnDisable()
     {
+        HighlightEntry(false);
+        Shader.SetGlobalVector(HullExtent, Vector4.zero);
         if (world != null)
             world.Recentered -= OnWorldRecentered;
         SaveState();

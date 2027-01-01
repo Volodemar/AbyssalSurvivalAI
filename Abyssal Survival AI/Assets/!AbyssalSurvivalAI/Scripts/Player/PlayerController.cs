@@ -78,6 +78,8 @@ public sealed class PlayerController : MonoBehaviour
     {
         Shopping = value;
         swimmer.enabled = !value;
+        if (!IsSwimming)
+            cockpit.enabled = !value && !Paused && !GameOver;
         DivePointer.SetMode(IsSwimming, value || Paused || GameOver);
     }
 
@@ -267,7 +269,7 @@ public sealed class PlayerController : MonoBehaviour
         Time.timeScale = 1f;
         AudioListener.pause = false;
         Paused = false;
-        cockpit.enabled = !IsSwimming;
+        cockpit.enabled = !IsSwimming && !Shopping;
         DivePointer.SetMode(IsSwimming, Shopping);
     }
 

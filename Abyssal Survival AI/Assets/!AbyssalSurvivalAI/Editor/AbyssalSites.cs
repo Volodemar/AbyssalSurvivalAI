@@ -49,6 +49,16 @@ public static class AbyssalSites
         renderer.shadowCastingMode = ShadowCastingMode.Off;
     }
 
+    public static void BindThorn(GameObject thorn)
+    {
+        var box = Ensure<BoxCollider>(thorn);
+        var bounds = thorn.GetComponent<MeshFilter>().sharedMesh.bounds;
+        box.center = bounds.center;
+        box.size = bounds.size;
+        box.isTrigger = true;
+        Ensure<ResourceCollectible>(thorn);
+    }
+
     private static SurveySite Bake(SiteKind kind, WorldContentDefinition data)
     {
         string path = Folder + kind + ".prefab";
@@ -121,6 +131,7 @@ public static class AbyssalSites
                     Pickup("Crystal" + i, "Shard", v * 12.92f, i * 71);
                     var thorn = Place("Venom" + i, v * 12.58f + tangent * 2.68f);
                     Surface(thorn.gameObject, "Thorn", "Luminous");
+                    BindThorn(thorn.gameObject);
                 }
             }
             else

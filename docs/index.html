@@ -11,27 +11,38 @@
     main { height:100dvh; display:grid; place-items:center }
     canvas { display:block; width:min(100vw,177.778dvh); height:min(62.5vw,100dvh); outline:none }
     canvas.piloting { cursor:none !important; user-select:none; -webkit-user-select:none; -webkit-user-drag:none; touch-action:none }
-    body.placing, body.placing canvas.piloting { cursor:move !important }
     body.diving { user-select:none; -webkit-user-select:none }
-    section { position:fixed; inset:0; display:grid; align-content:center; justify-items:center; background:radial-gradient(ellipse at 63% 0%,#104358,#041724 69%); gap:1.6rem }
-    section[hidden] { display:none }
-    strong { font-size:clamp(34px,6vw,80px); letter-spacing:.11em }
-    progress { width:min(56vw,350px); height:6px; border:0; background:#264452; accent-color:#74efda }
+    [hidden] { display:none !important }
+    section { position:fixed; inset:0; display:grid; align-content:center; justify-items:center; overflow:auto;
+      background:radial-gradient(ellipse at 68% -25%,#12637b,transparent 65%),linear-gradient(155deg,#082d40,#020e19 78%) }
+    strong { font-size:clamp(34px,6vw,80px); letter-spacing:.11em; padding-left:.11em; line-height:1 }
+    .subtitle { margin:.65rem 0 2.4rem; color:#98d7e2; letter-spacing:.46em; padding-left:.46em; font-size:13px }
+    progress { width:min(80vw,364px); height:4px; border:0; background:#264452; accent-color:#68f1de }
     progress::-webkit-progress-bar { background:#264452 }
-    progress::-webkit-progress-value { background:#74efda }
-    span { color:#b8d7dc; font-size:14px; letter-spacing:.06em }
+    progress::-webkit-progress-value { background:#68f1de }
+    #status { margin:.85rem 0 1.65rem; color:#b8d7dc; font-size:14px; letter-spacing:.04em }
+    #screen-warning { position:fixed; top:14px; left:50%; transform:translateX(-50%); width:max-content;
+      max-width:90vw; padding:10px 18px; text-align:center; font-size:14px; color:#ffcb83; background:#031827f5;
+      border:1px solid #ca954d; pointer-events:none }
   </style>
 </head>
 <body>
   <main>
     <canvas id="unity-canvas" draggable="false" tabindex="0" aria-label="Abyssal Survival AI"></canvas>
-    <section><strong>ABYSSAL</strong><progress max="1" value="0"></progress><span>Подготовка к погружению</span></section>
+    <section>
+      <strong>ABYSSAL</strong>
+      <span class="subtitle">SURVIVAL AI</span>
+      <progress max="1" value="0" aria-label="Загрузка игры"></progress>
+      <span id="status" role="status">Подготовка к погружению</span>
+    </section>
+    <aside id="screen-warning" role="alert" hidden>Для игры нужен полный экран. Разрешите его в браузере и повторите попытку.</aside>
   </main>
   <script src="Build/docs.loader.js"></script>
   <script>
     const canvas = document.querySelector("canvas")
     const cover = document.querySelector("section")
     const progress = document.querySelector("progress")
+    const statusText = document.querySelector("#status")
     canvas.addEventListener("contextmenu", event => event.preventDefault())
     canvas.parentElement.addEventListener("pointerdown", event => {
       if (event.target !== event.currentTarget || !canvas.classList.contains("piloting")) return
@@ -50,9 +61,9 @@
       devicePixelRatio: Math.min(1.5, window.devicePixelRatio)
     }, value => progress.value = value).then(() => {
       cover.hidden = true
-      canvas.focus()
+      canvas.focus({preventScroll:true})
     }).catch(error => {
-      cover.querySelector("span").textContent = "Не удалось загрузить игру. Проверьте поддержку WebGL 2."
+      statusText.textContent = "Не удалось загрузить игру. Проверьте поддержку WebGL 2."
       console.error(error)
     })
   </script>

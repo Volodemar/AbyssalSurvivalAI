@@ -5692,6 +5692,7 @@ GameObject:
   - component: {fileID: 1582802931}
   - component: {fileID: 1582802933}
   - component: {fileID: 1582802932}
+  - component: {fileID: 1582802934}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -5774,7 +5775,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InteractionController
   player: {fileID: 1582802929}
   swimmerCamera: {fileID: 727329416}
-  interactionText: {fileID: 1839788585}
   modules: {fileID: 7027331048096941515}
   interactionDistance: 6
 --- !u!82 &1582802932
@@ -5888,10 +5888,108 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DiveFeedback
   speaker: {fileID: 1582802932}
   water: {fileID: 7027331048096941518}
+  pursuit: {fileID: 1582802934}
   switchClip: {fileID: 8300000, guid: c1c2ce30eeb2de3c7bce37ee98fe1814, type: 3}
   rewardClip: {fileID: 8300000, guid: bbcf325b94e83bc588c21d4a3bbd089a, type: 3}
   warningClip: {fileID: 8300000, guid: 967af6321ba47798cb91018f05c53a6b, type: 3}
   player: {fileID: 1582802929}
+--- !u!82 &1582802934
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1582802927}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 8300000, guid: 9e031299506b154a3a12837e55c347e8, type: 3}
+  m_PlayOnAwake: 0
+  m_Volume: 0
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
 --- !u!1001 &1839788580
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6077,17 +6175,6 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 2562699165401185151, guid: e9c36c4ac636b2ffdad47250506ff682, type: 3}
   m_PrefabInstance: {fileID: 1839788580}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &1839788585 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 611643185040868182, guid: e9c36c4ac636b2ffdad47250506ff682, type: 3}
-  m_PrefabInstance: {fileID: 1839788580}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
 --- !u!1 &1919481531
 GameObject:
   m_ObjectHideFlags: 0
@@ -11326,6 +11413,39 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 0}
     - targetCorrespondingSourceObject: {fileID: 6614210864959405409, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1555225644532840921, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8228379461629299691, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 701325155175202812, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7007806542797027110, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 5918424725937372910, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 1718298691085606946, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 6952069255732255983, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7656910303079396759, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 7961570854587395134, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 8913563405199020179, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 0}
+    - targetCorrespondingSourceObject: {fileID: 2614670416633413597, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 0}
   m_SourcePrefab: {fileID: 100100000, guid: fc363ee0626d54acaa7e5a755e7fda5f, type: 3}

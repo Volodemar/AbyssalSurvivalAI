@@ -42,5 +42,6 @@ public sealed class SaveGameData
     public int food;
     public float hunger = 100f;
     public List<string> collectedResources = new List<string>();
+    public List<string> openedChests = new();
     public List<string> purchasedModules = new List<string>();
 }

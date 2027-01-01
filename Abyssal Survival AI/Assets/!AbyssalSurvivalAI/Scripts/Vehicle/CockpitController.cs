@@ -40,6 +40,9 @@ public sealed class CockpitController : MonoBehaviour
 
     private CockpitControl[] controls;
     private CockpitControl captured;
+    private CockpitControl keypad;
+    private int keyThrottle;
+    private int keySteer;
     private float cameraYaw;
     private float cameraPitch;
     private Vector2 aim;
@@ -72,6 +75,9 @@ public sealed class CockpitController : MonoBehaviour
     {
         balance = new MaterialPropertyBlock();
         controls = GetComponentsInChildren<CockpitControl>(true);
+        foreach (var control in controls)
+            if (control.ControlType == Keypad)
+                keypad = control;
     }
 
     private void Update()
@@ -137,6 +143,7 @@ public sealed class CockpitController : MonoBehaviour
         CockpitControl target = outside ? null : FindControl(Pointer);
         if (pressing && target && Available(target.ControlType))
         {
+            ReleaseKeys();
             captured = target;
             edgeSpeed = Vector2.zero;
 #if ABYSS_INPUT_TRACE && UNITY_WEBGL && !UNITY_EDITOR
@@ -170,8 +177,17 @@ public sealed class CockpitController : MonoBehaviour
             if (c.gameObject.activeSelf)
                 c.Indicate(c == (captured ? captured : target), Available(c.ControlType));
 
+        if (!captured && !pressing && modules.HasKeyboard && Keyboard.current != null)
+        {
+            var keys = Keyboard.current;
+            DriveKeys((keys.wKey.isPressed ? 1 : 0) - (keys.sKey.isPressed ? 1 : 0),
+                      (keys.dKey.isPressed ? 1 : 0) - (keys.aKey.isPressed ? 1 : 0), Time.deltaTime);
+        }
+
         var focus = captured ? captured : target;
         Hint = focus ? Describe(focus.ControlType) : "";
+        if (focus && Available(focus.ControlType) && !captured)
+            Hint = "ЛКМ    " + Hint;
         if (!captured)
         {
             if (locked && !resetEdge)
@@ -195,6 +211,39 @@ public sealed class CockpitController : MonoBehaviour
     }
 
     private static bool IsLever(CockpitControlType type) => type is LeftMotor or RightMotor or Cruise;
+
+    private void DriveKeys(int throttle, int steer, float dt)
+    {
+        if (!modules.HasKeyboard || captured || player.Paused || player.Shopping || player.IsSwimming)
+            return;
+        if (steer == 0 && throttle == 0)
+        {
+            ReleaseKeys();
+            return;
+        }
+        if (steer != keySteer || throttle != keyThrottle)
+            keypad.SetKeys(throttle, steer);
+        if (steer != keySteer && keySteer != 0)
+            bathyscaphe.ReleaseSteering();
+        keySteer = steer;
+        keyThrottle = throttle;
+        if (throttle != 0)
+            bathyscaphe.SetCruise(bathyscaphe.Cruise + throttle * (throttle > 0 ? .55f : .85f) * dt);
+        if (steer != 0)
+            bathyscaphe.SteerByKeys(steer);
+        SyncMotors();
+    }
+
+    private void ReleaseKeys()
+    {
+        if (keyThrottle == 0 && keySteer == 0)
+            return;
+        keyThrottle = keySteer = 0;
+        keypad.SetKeys(0, 0);
+        bathyscaphe.ReleaseSteering();
+        SyncMotors();
+        bathyscaphe.SaveState();
+    }
 
     private void Drag(float delta)
     {
@@ -267,7 +316,8 @@ public sealed class CockpitController : MonoBehaviour
         var life = player.Survival;
         return type switch
         {
-            DiveSuit => "ЛКМ    Надеть скафандр и выйти в воду",
+            Keypad => $"Пульт WASD    /    {keypad.GetComponent<ModuleSlot>().Definition.Cost} монет",
+            DiveSuit => "Надеть скафандр и выйти в воду",
             LeftMotor => "Левый двигатель    /    Тяните вверх или вниз",
             RightMotor => "Правый двигатель    /    Тяните вверх или вниз",
             Cruise => "Общий ход    /    Вверх газ, вниз тормоз",
@@ -307,6 +357,9 @@ public sealed class CockpitController : MonoBehaviour
             player.Feedback.Click();
         switch (control.ControlType)
         {
+            case Keypad:
+                modules.OpenPurchase(control.GetComponent<ModuleSlot>());
+                return;
             case DiveSuit:
                 control.Indicate(false, true);
                 player.ExitBathyscaphe();
@@ -314,6 +367,7 @@ public sealed class CockpitController : MonoBehaviour
             case LeftMotor:
             case RightMotor:
             case Cruise:
+                ResetView();
                 dragPower = bathyscaphe.Cruise;
                 return;
             case Higher:
@@ -373,12 +427,21 @@ public sealed class CockpitController : MonoBehaviour
         return next - aim;
     }
 
+    private float EdgeAxis(float axis, float speed, float dt)
+    {
+        if (axis * speed < 0f)
+            speed = 0f;
+        if (Mathf.Abs(axis) >= lookThreshold)
+            return Mathf.MoveTowards(speed, Mathf.Sign(axis), dt * 4f);
+        if (Mathf.Abs(axis) < lookThreshold - .016f)
+            return 0f;
+        return Mathf.MoveTowards(speed, 0f, dt * 11f);
+    }
+
     private Vector2 UpdateCamera(Vector2 normalized)
     {
-        float x = Mathf.Abs(normalized.x) >= lookThreshold ? Mathf.Sign(normalized.x) : 0f;
-        float y = Mathf.Abs(normalized.y) >= lookThreshold ? Mathf.Sign(normalized.y) : 0f;
-        edgeSpeed.x = x == 0 ? 0 : Mathf.MoveTowards(edgeSpeed.x, x, Time.deltaTime * 4f);
-        edgeSpeed.y = y == 0 ? 0 : Mathf.MoveTowards(edgeSpeed.y, y, Time.deltaTime * 4f);
+        edgeSpeed.x = EdgeAxis(normalized.x, edgeSpeed.x, Time.deltaTime);
+        edgeSpeed.y = EdgeAxis(normalized.y, edgeSpeed.y, Time.deltaTime);
         Vector2 turn = edgeSpeed * (cameraTurnSpeed * Time.deltaTime);
         RotateView(turn);
         return turn;
@@ -420,6 +483,7 @@ public sealed class CockpitController : MonoBehaviour
         if (!focused)
         {
             aim = edgeSpeed = Vector2.zero;
+            ReleaseKeys();
             Release();
         }
     }
@@ -432,6 +496,9 @@ public sealed class CockpitController : MonoBehaviour
             RefreshInstruments();
         }
         aim = edgeSpeed = Vector2.zero;
+        ReleaseKeys();
+        if (keypad && modules && modules.IsInitialized)
+            keypad.Indicate(false, true);
         Release();
         Hint = "";
     }

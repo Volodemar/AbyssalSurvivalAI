@@ -157,6 +157,27 @@ public static class AbyssalChecks
                   world.IsInitialized,
               "геймплей готов");
         Check(GameManager.Instance == null, "изолированный запуск без записи PlayerPrefs");
+        var growth = AssetDatabase.LoadAssetAtPath<Material>("Assets/!AbyssalSurvivalAI/Materials/Reef.mat");
+        var kelp = AssetDatabase.LoadAssetAtPath<Material>("Assets/!AbyssalSurvivalAI/Materials/Kelp.mat");
+        Check(growth.GetFloat("_Growth") == 1 && kelp.GetFloat("_Growth") == 1, "защита от рифов и растений");
+        var plants = content.Resources().Where(r => r.ResourceType == ResourceType.Plant).ToArray();
+        Physics.SyncTransforms();
+        int overlap = 0;
+        int solid = 0;
+        foreach (var herb in plants)
+        {
+            var box = herb.GetComponent<BoxCollider>();
+            if (!box || !box.enabled)
+                continue;
+            var bounds = box.bounds;
+            if (Physics.OverlapBox(bounds.center, bounds.extents, Quaternion.identity, ~0,
+                QueryTriggerInteraction.Ignore).Any(c => c.name == "RockVolumes"))
+                overlap++;
+            if (Physics.OverlapBox(bounds.center, Vector3.Scale(box.size, herb.transform.lossyScale) * .5f,
+                herb.transform.rotation, ~0, QueryTriggerInteraction.Ignore).Any(c => c.name == "RockVolumes"))
+                solid++;
+        }
+        Check(solid == 0, $"объёмы растений в скалах {solid} из {plants.Length}, грубое пересечение {overlap}");
         var limited = (Vector2)Call(cockpit, "LimitAim", new Vector2(1f, -.8f));
         Check((limited - new Vector2(.35f,-.35f)).sqrMagnitude < .00001f, "граница указателя 35%");
         var old = new GameData();
@@ -269,6 +290,21 @@ public static class AbyssalChecks
         Check(restored.TryLoad(save.ToJson()) && restored.IsResourceCollected("Chest:starter:0") &&
                   restored.IsModulePurchased("speed"),
               "JSON v1");
+        var device = Many<ModuleSlot>().Single(slot => slot.Definition.Interior);
+        Call(cockpit,"DriveKeys",1,1,.4f);
+        Check(!modules.HasKeyboard && hull.Cruise == 0 && hull.RightPower == 0 && hull.LeftPower == 0,
+            "клавиши до установки не управляют двигателями");
+        Check(device.Definition.Cost == 15 && !device.IsPurchased && !device.Previewing, "гнездо WASD в рубке");
+        var danger = shark.GetComponent<ResourceCollectible>();
+        var input = One<InteractionController>();
+        CheckSelection(input);
+        hull.HighlightEntry(true);
+        Check(Shader.GetGlobalFloat("_BoardFocus") == 1, "подсветка корпуса");
+        hull.HighlightEntry(false);
+        Check(Shader.GetGlobalFloat("_BoardFocus") == 0, "возврат цвета корпуса");
+        Call(input, "SetTarget", danger, null);
+        Check(danger.Dangerous && !danger.Collect() && !input.CollectCurrent(), "акулу нельзя взять как добычу");
+        Call(input, "SetTarget", null, null);
         Call(cockpit, "Activate", suit);
         Check(!suit.gameObject.activeSelf && suit.transform.parent.Find("SuitRack").gameObject.activeSelf,
               "при выходе снят костюм, оставлена стойка");
@@ -336,6 +372,59 @@ public static class AbyssalChecks
         started = Time.time;
     }
 
+    static void CheckSelection(InteractionController interaction)
+    {
+        Vector3 eye = new Vector3(0, 60, 0);
+        var leaf = new GameObject("TestLeaf").AddComponent<BoxCollider>();
+        var pickup = new GameObject("TestPickup").AddComponent<BoxCollider>();
+        try
+        {
+            var target = pickup.gameObject.AddComponent<ResourceCollectible>();
+            pickup.isTrigger = true;
+            pickup.size = new Vector3(.35f, .5f, .2f);
+            target.Configure("Plant:test", ResourceType.Plant, 1, false);
+            var ray = new Ray(eye, Vector3.forward);
+            leaf.isTrigger = true;
+            leaf.transform.position = eye + Vector3.forward;
+            pickup.transform.position = eye + Vector3.forward * 3f;
+            Physics.SyncTransforms();
+            Call(interaction, "Aim", ray);
+            Check(interaction.CurrentTarget == target, "сбор среди декоративных триггеров");
+            var weed = leaf.gameObject.AddComponent<ResourceCollectible>();
+            weed.Configure("Plant:cover", ResourceType.Plant, 1, false);
+            target.Configure("Chest:test", ResourceType.Chest, 25, false);
+            Call(interaction,"Aim",ray);
+            Check(interaction.CurrentTarget == target, "листва не забирает нажатие с сундука");
+            Call(interaction,"Aim",new Ray(eye,(Vector3.forward + Vector3.right * .32f).normalized));
+            Check(interaction.CurrentTarget == weed, "наведение в сторону выбирает листья");
+            Call(interaction,"SetTarget",null,null);
+            Object.DestroyImmediate(weed);
+            target.Configure("Plant:test", ResourceType.Plant, 1, false);
+            pickup.transform.position += Vector3.right * .24f;
+            Physics.SyncTransforms();
+            Call(interaction, "Aim", ray);
+            Check(interaction.CurrentTarget == target, "близкий край найден, допуск 13 см");
+            leaf.isTrigger = false;
+            Physics.SyncTransforms();
+            Call(interaction, "Aim", ray);
+            Check(!interaction.CurrentTarget, "допуск не проходит сквозь стену");
+            pickup.transform.position = eye;
+            Physics.SyncTransforms();
+            Call(interaction, "Aim", ray);
+            Check(interaction.CurrentTarget == target, "пловец внутри зоны сбора");
+            pickup.transform.position = eye + Vector3.forward * 6.5f;
+            leaf.enabled = false;
+            Physics.SyncTransforms();
+            Call(interaction, "Aim", ray);
+            Check(!interaction.CurrentTarget, "дистанция за 6 м");
+        }
+        finally
+        {
+            Object.DestroyImmediate(leaf.gameObject);
+            Object.DestroyImmediate(pickup.gameObject);
+        }
+    }
+
     static void CheckSites()
     {
         var data = new GameData();
@@ -390,6 +479,10 @@ public static class AbyssalChecks
                       !copy.Poisonous(thorn.position + Vector3.up * 4f), "яд у шипов " + point.Kind);
             }
             var reward = copy.Loot[0];
+            if (reward.ResourceType == ResourceType.Chest)
+                Check(!reward.Collect() && reward.OpenChest() && !reward.OpenChest(), "отдельное открытие в руинах");
+            foreach (var thorn in copy.Loot.Where(r => r.ResourceType == ResourceType.Thorns))
+                Check(thorn.Dangerous && !thorn.CanTake && !thorn.Collect(), "нет сбора шипов");
             var key = reward.ResourceId;
             data.MarkResourceCollected(key);
             var recovered = new GameData();
@@ -402,10 +495,23 @@ public static class AbyssalChecks
     static void CollectChest()
     {
         var i = One<InteractionController>();
-        Check(i.CollectCurrent() && !i.CollectCurrent() && player.Survival.Coins == 25,
-              "первый сбор и повторный запрос " + i.CurrentTarget);
-        if (!chest.IsOpen)
-            chest.Open(false);
+        var cache = content.StarterChest;
+        var scale = cache.transform.localScale;
+        var gold = cache.transform.Find("Gold");
+        Check(i.CurrentTarget == cache && i.CollectCurrent() && player.Survival.Coins == 0 &&
+              chest.IsOpen && chest.HasGold && gold.gameObject.activeSelf && !cache.IsCollected &&
+              cache.GetComponent<Collider>().enabled, "открытие без выплаты");
+        Check(i.CurrentTarget == cache && cache.transform.localScale == scale, "наведение не меняет габариты сундука");
+        var data = new GameData();
+        data.OpenChest(cache.ResourceId);
+        var loaded = new GameData();
+        Check(loaded.TryLoad(data.ToJson()) && loaded.IsChestOpen(cache.ResourceId) &&
+            !loaded.IsResourceCollected(cache.ResourceId), "открытый сундук с монетами в JSON");
+        loaded.MarkResourceCollected(cache.ResourceId);
+        Check(loaded.IsChestOpen(cache.ResourceId) && loaded.Current.openedChests.Count == 0 &&
+            loaded.TryLoad("{\"version\":1,\"collectedResources\":[\"Chest:starter:0\"]}") &&
+            loaded.IsResourceCollected(cache.ResourceId) && loaded.IsChestOpen(cache.ResourceId),
+            "старый собранный сундук пуст");
         started = Time.time;
     }
 
@@ -417,6 +523,20 @@ public static class AbyssalChecks
 
     static void InstallModules()
     {
+        var interaction = One<InteractionController>();
+        Check(interaction.CurrentTarget == content.StarterChest && interaction.CollectCurrent() &&
+              !interaction.CollectCurrent() && player.Survival.Coins == 25 && !chest.HasGold &&
+              !chest.transform.Find("Gold").gameObject.activeSelf,"второе E опустошает сундук, повтора нет");
+        var predator = shark.GetComponent<ResourceCollectible>();
+        Call(interaction, "SetTarget", predator, null);
+        var highlight = new MaterialPropertyBlock();
+        predator.GetComponentInChildren<SkinnedMeshRenderer>().GetPropertyBlock(highlight);
+        Check(!interaction.CollectCurrent() && highlight.GetFloat("_Focus") < 0 && !predator.IsCollected,
+              "предупреждение об акуле, отказ по E");
+        Call(interaction, "SetTarget", null, null);
+        var inside = Many<ModuleSlot>().Single(slot => slot.Definition.Interior);
+        modules.OpenPurchase(inside);
+        Check(!player.Shopping && modules.NearestSlot(inside.transform.position) != inside, "пульт недоступен пловцу");
         Check(Quaternion.Angle(lid.localRotation, Quaternion.Euler(105, 0, 0)) < .01f && !chest.enabled &&
                   !content.StarterChest.GetComponent<Collider>().enabled,
               "крышка " + lid.localEulerAngles);
@@ -427,7 +547,7 @@ public static class AbyssalChecks
         player.Survival.TryAddResource(ResourceType.Plant, 6, "algae");
         Check(!player.UseGalley(true), "кухня недоступна снаружи");
         Check(!content.StarterChest.transform.Find("GoldMotes").gameObject.activeSelf, "сигнал пропал при открытии");
-        foreach (var slot in Many<ModuleSlot>())
+        foreach (var slot in Many<ModuleSlot>().Where(s => !s.Definition.Interior))
         {
             slot.SetHovered(true);
             var view = slot.GetComponentsInChildren<MeshRenderer>().Single();
@@ -617,6 +737,10 @@ public static class AbyssalChecks
     {
         var camera = player.ActiveCamera;
         CheckInstruments();
+        Check((float)Call(cockpit,"EdgeAxis",.349f,1f,.016f) > .75f &&
+              (float)Call(cockpit,"EdgeAxis",.3f,1f,.016f) == 0f &&
+              (float)Call(cockpit,"EdgeAxis",-.35f,1f,.016f) < 0f,
+              "плавная граница и смена направления");
         foreach (int side in new[] { -1, 1 })
         {
             var position = new Vector2(Screen.width * (.5f + side), Screen.height * .5f);
@@ -643,7 +767,9 @@ public static class AbyssalChecks
         {
             bool kitchen = c.ControlType is CockpitControlType.Cook or CockpitControlType.Eat;
             bool suit = c.ControlType == CockpitControlType.DiveSuit;
-            if (suit)
+            if (c.ControlType == CockpitControlType.Keypad)
+                camera.transform.localRotation = Quaternion.Euler(30f,-28f,0);
+            else if (suit)
                 camera.transform.localRotation = Quaternion.Euler(24f, 115f, 0);
             else if (kitchen)
                 camera.transform.localRotation = Quaternion.Euler(32f, -70f, 0);
@@ -654,6 +780,37 @@ public static class AbyssalChecks
             Check(c == hit && screen.z > 0 && screen.x > 0 && screen.x < Screen.width && screen.y > 0 &&
                       screen.y < Screen.height,
                   c.name + "->" + hit + " " + screen + " размер " + c.HitArea.bounds.size);
+            if (c.ControlType == CockpitControlType.Keypad)
+            {
+                var socket = c.GetComponent<ModuleSlot>();
+                c.Indicate(true, true);
+                Check(socket.Previewing, "силуэт клавиатуры");
+                c.Indicate(false, true);
+                Check(!socket.Previewing,"скрытие проекции");
+                int coins = player.Survival.Coins;
+                Check(player.Survival.TrySpendCoins(coins - 14), "баланс 14 перед покупкой");
+                Call(cockpit, "Activate", c);
+                Check(socket.Previewing && player.Shopping && !player.IsSwimming && !modules.PurchaseCurrent(),
+                    "нельзя установить за 14");
+                player.Survival.TryAddResource(ResourceType.Chest, 1, "extra");
+                Check(modules.PurchaseCurrent() && !modules.PurchaseCurrent() && player.Survival.Coins == 0 &&
+                    modules.HasKeyboard && socket.IsPurchased, "WASD стоит ровно 15");
+                modules.ClosePurchase();
+                Check(!player.IsSwimming && !player.Shopping && cockpit.enabled, "возврат в кресло после установки");
+                player.Survival.TryAddResource(ResourceType.Chest, coins - 15, "rest");
+                Call(cockpit,"DriveKeys",1,0,.8f);
+                float forward = hull.Cruise;
+                Call(cockpit,"DriveKeys",0,-1,.1f);
+                Check(forward > .4f && hull.LeftPower < hull.RightPower, "клавиши W и A");
+                Call(cockpit,"DriveKeys",0,1,.1f);
+                Check(hull.LeftPower > hull.RightPower, "поворот D");
+                Call(cockpit,"ReleaseKeys");
+                Check(hull.Cruise == forward && hull.RightPower == forward && hull.LeftPower == forward, "клавиши сохраняют ход");
+                Call(cockpit,"DriveKeys",-1,0,.9f);
+                Call(cockpit,"ReleaseKeys");
+                Check(hull.Cruise == 0, "S до остановки");
+                continue;
+            }
             if (suit)
             {
                 var projection = camera.ScreenToViewportPoint(screen);
@@ -714,8 +871,11 @@ public static class AbyssalChecks
         foreach (var type in new[] {CockpitControlType.Cruise, CockpitControlType.LeftMotor, CockpitControlType.RightMotor})
         {
             var control = Many<CockpitControl>().Single(x => x.ControlType == type);
+            Call(cockpit,"RotateView",new Vector2(32f, 15f));
             grab.SetValue(cockpit, control);
             Call(cockpit, "Activate", control);
+            Check(Quaternion.Angle(camera.transform.localRotation, Quaternion.Euler(9f,0,0)) < .01f &&
+                  cockpit.Engaged, "при захвате взгляд вперёд " + type);
             Call(cockpit, "Drag", .45f);
             Call(hull, "FixedUpdate");
             float spin = hull.GetComponent<Rigidbody>().angularVelocity.y;
@@ -744,6 +904,16 @@ public static class AbyssalChecks
     static void SharkAttack()
     {
         float oxygen = player.Survival.Oxygen;
+        var alarm = player.Feedback.GetComponents<AudioSource>().Single(t => t.clip && t.clip.name == "Pursuit");
+        Check(!alarm.loop && alarm.volume > 0 && alarm.clip.length is > 1f and < 2f && !alarm.playOnAwake,
+              "короткая однократная тревога при сближении");
+        alarm.Stop();
+        alarm.volume = 0;
+        Call(player.Feedback,"AlertPursuit",true);
+        Check(alarm.volume == 0, "продолжение охоты не повторяет сигнал");
+        Call(player.Feedback,"AlertPursuit",false);
+        Call(player.Feedback,"AlertPursuit",true);
+        Check(alarm.volume == 0, "мгновенная смена акулы не дублирует тревогу");
         var hunter = content.Hunter;
         Check(hunter && hunter.Hunting, "выбор патруля после выхода за рубеж");
         if (!hunter)
@@ -795,7 +965,7 @@ public static class AbyssalChecks
         typeof(PlayerController).GetField("protectedUntil", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(player, 0f);
         Check(player.TryHit(8, false) && !player.TryHit(8, false) && player.Survival.Oxygen == oxygen - 8,
               "крылатка и пауза между ударами");
-        var slot = Many<ModuleSlot>()[0];
+        var slot = Many<ModuleSlot>().First(s => !s.Definition.Interior);
         slot.SetPurchased(false);
         modules.OpenPurchase(slot);
         player.Pause();
